@@ -576,7 +576,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     0x2C-0x32, 17-26 0x36-0x3F, 27-29 0x33-0x35 (Sword in Fire, Ice and Spark), 30-31 0x2A-0x2B (Bomb in Fire and Spark), 0 0x41),
     animation n its cell n from 33 on: the ability's icon over a gold stand, the stand's pieces in the .cla's palette 0, the
     icon's in 1-3 (Parasol's, Wheel's and Fighter's in 0), more colors in all than one palette holds (KatAM draws the icon by a
-    sprite of its own: `squeak/gimmicks.c`'s `SqueakCreatePedestal`). The icons: 1 Fire, 2 Ice, 3 Spark, 4 Beam, 5 Tornado, 6
+    sprite of its own: `squeak/pedestals.c`'s `SqueakCreatePedestal`). The icons: 1 Fire, 2 Ice, 3 Spark, 4 Beam, 5 Tornado, 6
     Parasol, 7 Cutter, 8 Laser, 9 Bomb, 10 Wheel, 11 UFO, 12 an orange lantern, 13 Cupid, 14 Sleep, 15 Starman's (a red wing), 16
     Sword, 17 Bun's (a blue note), 18 a black top hat, 19 Ninja, 20 Fighter's headband (Boxin's), 21 Animal, 22 Bubble, 23 Metal,
     24 Ghost, 25 a sign with a star, 26 Triple Star (12, 18 and 25 given by no enemy in the factory's cases).
@@ -603,7 +603,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     in stage mode 2, Kirby carrying the stage's chest, everything spawns), without it only before: all 856 Squeakers, most of
     Spinni's, Doc's and Storo's records and the dark star's are these chase spawns (`0x02219028` brings out the Squeaks among them);
     bit 1 keeps a defeated one gone till the area reloads (state 4, else 2: `0x02218EF4`); bit 8 is on the mid-bosses and bosses.
-    Ported as the chases (`squeak/gimmicks.c`, `squeak.h`'s "The chases"; the owner's design, not the DS's trigger): KatAM has no
+    Ported as the chases (`squeak/logic.c`, `squeak.h`'s "The chases"; the owner's design, not the DS's trigger): KatAM has no
     carried chest, so the stage's treasure event is a wall at the big chest's x (gimmick `0xF0`, the room's whole height; a Kirby
     crossing it either way turns the stage's chase on), and the Squeaks among the bit-4 records (`SqueakChaseOf()`: IDs 0x40,
     0x42-0x44; at most 6 a room, none by a door) are gimmicks `0xF1`, made as the camera nears them while the chase is on; the
@@ -706,7 +706,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     withering, 2, looping), +0x14 composite 3 (the flames dying, 14-17, over the withered tuft, 3), +0x18 composite 4 (the withered
     tuft blinking away, 4). Burnt (`0x02221DFC`: sound 0x58, composite 2, +0x6C the timer from `0x02227C1C`, 40 frames for every
     look; `0x02221D94` counts it down, then composite 3; `0x02221CF0` once it ends lets out what it holds and plays composite 4;
-    `0x02221CD0` once that ends, gone). The withered cells are in another palette (brown). The port: `squeak/gimmicks.c`'s
+    `0x02221CD0` once that ends, gone). The withered cells are in another palette (brown). The port: `squeak/props.c`'s
     `GrassFlames()`, `GrassPlay()` (a Kirby's attack with Fire or Burning burns it; the flames objects of their own, `SQUEAK_GRASS_FLAMES`:
     grass_A_L's flame animations, every look's tuft burning with the A files' arrangements, small or large; the six files' own took
     36 KB the European ROM didn't have). Cut (`0x02221C64`), it lets out what it
@@ -721,7 +721,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     1-2-2's grass at 604, 144 hides the Cherry its item list puts there, 1-5-1's eight barrels its eight items, 1-9-23's grass an
     enemy. The barrel's spot is its top (its box -1.0, -2.0 to 1.0, 0 in the DS's y-up world: 32 pixels down to the floor, 1-9-22's
     on a floor two cells under them), the grass's its feet.
-  - **In KatAM** (`squeak/gimmicks.c`'s SqueakCreateGrass, SqueakCreateBarrel; the converter's `SqueakHeld()`): the records they
+  - **In KatAM** (`squeak/props.c`'s SqueakCreateGrass, SqueakCreateBarrel; the converter's `SqueakHeld()`): the records they
     hide are left out of the room's objects, each holder's template naming the KatAM object it lets out (a food KatAM's, an enemy
     as `SqueakObjects()` would place it, an ability item KatAM's ability star, object 0xA3, inhaled for the ability). An attack is
     told by KatAM's collision pass, which marks an object an attack reaches (flags 0x40000, the attacker in unk6C) before asking
@@ -744,7 +744,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
   - The icicles (9, `0x022233B0`, vtable `0x02229740`; `yakumono/icicle`: 0 hanging, 1 shaking, 2 falling, 3 shattering): state 0
     (`0x02223260`) waits for a body under it (a box from the body up 12 blocks); state 1 (`0x0222324C`) lets a falling icicle go,
     an object of its own (0x138 bytes, vtable `0x02229788`), made again once the last is gone. Its spot is its tip (the DS draws
-    it above). In KatAM (`squeak/gimmicks.c`'s SqueakCreateIcicle): one object hanging over its spot, shaking 30 frames once a
+    it above). In KatAM (`squeak/props.c`'s SqueakCreateIcicle): one object hanging over its spot, shaking 30 frames once a
     Kirby is under it (24 pixels across, 192 down), falling with gravity and hurting as it goes (a plain hit, KatAM's enemy-touch
     kind 0x80, strength 3), shattering on the floor (KatAM's block-break sound) and hanging again 180 frames on.
   - The falling rocks (8, `0x02221740`, vtable `0x02229348`; `yakumono/rock`: 0 appearing, 1 falling and spinning, 2 breaking): state
@@ -761,7 +761,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
   - Affine animations (rock's, ball_rock's): an animation whose head's third byte is set has its steps in pairs, the step drawn and
     then its angle (1/4096 turns), x and y scales (0x1000 for 1.0). In KatAM (`ReadSqueakCharacter()`, the gimmicks' graphics only)
     each step's cell at its angle is a cell of its own, drawn turned (`SqueakCanvas()`).
-  - In KatAM: the falling rocks (`squeak/gimmicks.c`'s SqueakCreateRock: hidden till a message, then its delay, appearing 16
+  - In KatAM: the falling rocks (`squeak/props.c`'s SqueakCreateRock: hidden till a message, then its delay, appearing 16
     frames, falling with gravity and hurting, a plain hit, breaking on the floor) and the random relay (the room task's
     RandomRelay). Checked in the GBA emulator (USA, 5-3-4, Kirby put in the room): its five rocks appear, fall and break on the floor
     in turn as the relay sends.
@@ -778,7 +778,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     (-1.5, -0.25)-(1.5, 0.5) cells: 48 pixels wide, its top 8 pixels over its spot. Its states: state k runs vtable slot k + 3 (a
     gimmick's base: slot 3 state 0, which stays; each later slot returns its own state). The 38 in the 8 worlds start 0, 2 or 3,
     end 0, 1, 2 or 3, 1-3 legs (7-5-1's two of 80 and 75 cells across, at 4 pixels a frame).
-  - In KatAM (`squeak/gimmicks.c`'s SqueakCreatePlatform, on the hammer peg's type as the other gimmicks; template unk14 the word,
+  - In KatAM (`squeak/platforms.c`'s SqueakCreatePlatform, on the hammer peg's type as the other gimmicks; template unk14 the word,
     unk16-unk1A the legs): it moves as the DS's, leg by leg at its speed, and **carries** the Kirbys on it (KatAM has no moving floor:
     its solid objects are terrain cells). Its task runs before the Kirbys' (priority 0x1000 to their 0x3000): it moves, then each
     Kirby standing on it (on it last frame and still over it, or whose feet came down through its top since his last update) moves
@@ -795,7 +795,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     speeds; its box (-1.5, -0.5)-(1.5, 0.5) cells. Its zaps: its +0x5C phases 0-6, moved on as its animations end (slot 2,
     `0x02220A24`, a jump table: 1 makes it harmful, harm kind 0x0B and strength 8 at +0x48 and +0x4C, 6 back to rest), a sound
     (0x11F) on 1, 3 and 5; its two u16s (+2 and +4, 30 and 30 in every room) the frames it rests and zaps. In KatAM
-    (`squeak/gimmicks.c`'s SqueakCreateCloud, object 0x93): a moving platform with the cloud's look (it carries Kirby), resting
+    (`squeak/platforms.c`'s SqueakCreateCloud, object 0x93): a moving platform with the cloud's look (it carries Kirby), resting
     unk1C frames, then zapping unk1E frames flashing (animation 6) and hurting a Kirby touching it, its riders too (a plain hit).
     **Corrected** (read again from its code): its look's animations (0x02227BAC) are 0x3000000-3, its .mca's composites, not its
     plain animations: 0 resting (147 frames: the cloud bobbing, its anim 0, with three sparkle anims 1-3 at offsets), 1 the zap
@@ -813,7 +813,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     **Its VRAM** (the owner: "Room 0x49C, garbled cloud graphics."): every gimmick held its look's biggest frame's tiles for the
     whole visit, the cloud's zap 123 (its burst 160 pixels across), so room 0x49C's five clouds asked for 620 of KatAM's 512: the
     fourth and fifth got none (KatAM's `VramMalloc` gives `ewram_end`), KatAM then gave them its hammer peg's 4 tiles, and the
-    clouds, Kirby's helpers and the enemies past x 1100 were drawn from tiles not theirs. Now (`squeak/gimmicks.c`'s
+    clouds, Kirby's helpers and the enemies past x 1100 were drawn from tiles not theirs. Now (`squeak/props.c`'s
     GimmickVram, run as each gimmick is drawn) a gimmick holds as many tiles as the frame it shows (the cloud's look has its frames'
     counts: FitVram), none while it's hidden or 96 pixels off the screen, and is hidden for the frame while there's no block that
     big (KatAM's sub_0809A630 no longer gives it its type's: unkC 0x200). The cloud resting takes 22 tiles, its zap 124. Checked in
@@ -837,7 +837,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     down, while the blocks grid's id is a rope's (its `0xC0` bits `0x40`), each a short fade (`0x022124F8`: tiles 0x10-0x14, two
     frames each) and then cleared (`0x02215830`), one further out each frame. The rope is drawn on the front layer (blocks
     0x260-0x262 over the blocks grid's 0x38 0x40-0x42 cells: 3-3-6, 3-3-7, 4-4-1's chains 0x280-0x282).
-    In KatAM (`squeak/gimmicks.c`): a rope is an object hidden (object 0x92, SqueakCreateRope; template unk14-unk19 its 6 bytes),
+    In KatAM (`squeak/props.c`): a rope is an object hidden (object 0x92, SqueakCreateRope; template unk14-unk19 its 6 bytes),
     its box over the rope (2-14 pixels across its cell, its length down), taking attacks as the grass tufts do (Struck()) but only
     a cutting one, as the DS's flag 8: a Kirby's with Cutter, Sword or Master, or Needle (the owner: "Needle counts as a cutting
     ability."; checked in the GBA emulator: Needle Kirby cut room 0x488's rope and its platform fell) (not his inhale or a plain
@@ -866,7 +866,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     the dust round it while it rolls (flag 2, not 0x1000); it hurts with harm kind 0x0E, strength 8 (`0x0221ED6C`). The ones that
     roll at once (2-4-2's two, 4-3-2's, 8-2-4's) sit in closed pockets 4 cells wide, a floor under them: a body at rest stays put.
     18 in the ported rooms: 2-4-1, 2-4-2, 4-3-2, 4-6-7, 8-2-4, and the boss stages' 7-7-4 and 8-4-4.
-    In KatAM (`squeak/gimmicks.c`'s SqueakCreateBoulder, object 0x91; template unk12 its index, unk14 its word): KatAM's own terrain
+    In KatAM (`squeak/props.c`'s SqueakCreateBoulder, object 0x91; template unk12 its index, unk14 its word): KatAM's own terrain
     collision (ObjectMain's `sub_0809D8C8`, a box of ±28 pixels), gravity, rolling down the slope under it (the ground looked at 16
     pixels either side, inside its round, lower on one side), on along flat ground the way it went (a boulder that hasn't gone yet
     stays, as the DS's), its speed ramped up as the DS's; turned as it rolls (animation 3, `SqueakRolled()`: animation 0's cell
@@ -898,7 +898,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     `0x02228CAC`, a no-op), and the BG palette is the room's `PL` palette, `map/pa_19.pal` (255 of its 256 colors): the candle rooms'
     tilesets (31_*, 32_*, 33_*) hold no colors (each palette's color 0 alone), their `PL` palettes (pa_19, pa_1C, pa_22, kind 2) are
     their colors, and these rooms aren't dark on the DS (4-3-7: warm orange bricks). The converter takes them as the tilesets' colors
-    there (`KatAMExpansionSqueakRooms.cs`'s `SqueakRoomTileset()`; the rooms were black before). In KatAM (`squeak/gimmicks.c`'s
+    there (`KatAMExpansionSqueakRooms.cs`'s `SqueakRoomTileset()`; the rooms were black before). In KatAM (`squeak/props.c`'s
     SqueakCreateCandle, object 0x90; template unk14 its word): lit by an attack of a Kirby with Fire, Burning or NiDL's Light (his own,
     or one he let go: its parent; Light's flash with the NiDL ROM), with the Fire attack's sound, for its frames, then out; lit, it
     isn't culled off screen. The far view's light is the room's gimmick `0xF7` (`CandleLight()`, added in every room with candles):
@@ -909,7 +909,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     (not ported).
   - The camera areas (0x14) hold the view and message food bubbles (2-3-5's, 2-6-2's, 3-2-4's, 4-4-6's targets are bubbles,
     which the port places as food already). Their bounds' y is the DS's world's, up from the room's bottom (2-3-8, 512 pixels
-    tall: the area over its top screen holds y 304-496, its top screen from the top). Ported (squeak/gimmicks.c's CameraArea: the
+    tall: the area over its top screen holds y 304-496, its top screen from the top). Ported (squeak/logic.c's CameraArea: the
     Kirby's view's bounds' targets, unk_S32Vec2_7C and 84, KatAM easing his view to them; let go out of the bounds), not in rooms
     whose fight's arena holds the camera.
   - Gimmicks 0x18, 0x19 and 0x1A, identified: on-screen ambience only. 0x18 (ctor `0x02226384`, vtable `0x02229DD4`; 33, in Ice
@@ -919,7 +919,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     table `0x02227FB4`, its second byte how many times). None changes the way through. 0x19 is an effect emitter (its state
     0x02225D14): its first byte's low nibble its look (0x02229CBC: 0 yakumono/bubble, 1 yakumono/spark), animation 0 (0x02227F90);
     when its wait (+0x5C) runs out it plays that once at its spot if the spot is in the camera's view (0x0221FA50), then waits
-    (rand's top 2 bits + 1) x 100 frames. Ported (squeak/gimmicks.c's Emitter, squeak.c's SqueakEffectInRoom). 0x18 is a
+    (rand's top 2 bits + 1) x 100 frames. Ported (squeak/logic.c's Emitter, squeak.c's SqueakEffectInRoom). 0x18 is a
     streak emitter (0x02225F80): every 10 frames (+0x60) near the view, at a random spot along one side of its box (its word's bits
     4-6: 0 the top, its byte 2 cells across; 1 the bottom; 2 the left, byte 3 cells down; 3 the right), its look (bits 0-3:
     0x02229D78, 0 yakumono/stream, 1 yakumono/snow) and one of 3 animations (0x02227F9C, at random), moving at a speed its
@@ -929,7 +929,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     across (byte 2 cells), the left or right, a random cell's middle down (byte 3 cells); the animations (0x02227F9C): the stream's
     0, 1, 2, the snow's 0, 1, 0, picked at random; the near-view check (0x0221FA50) a box from the camera's spot 320 wide and 256
     down. The streak goes to the shared effect queue (0x0221F89C kind 6, 0x02039B28): both looks' animations loop (stream 14-16
-    frames, snow 28 and 48), so the effect system ends them; not read. Ported (squeak/gimmicks.c's Streaks, squeak.c's
+    frames, snow 28 and 48), so the effect system ends them; not read. Ported (squeak/logic.c's Streaks, squeak.c's
     SqueakDriftInRoom: ended once seen and off the screen, or after 255 frames).
   - **The quake triggers** (gimmick 0x13, ctor `0x022240E8`, vtable `0x022298F8`): its second u16 its box (bits 0-6 blocks across,
     7-13 down, as a trigger area's), bits 14-15 how many targets, its bytes 4 on their indices. A body moving into it (message 5) or
@@ -951,7 +951,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     emulator: 255, 255, 255 in 2-3-1 and 7-3-1). The gimmick's color is 255, 255, 255 in all three rooms: full to full, so nothing
     dims on the DS. The candles (gimmick 0xA) use the same light: the last one out, to 0x404 (a quarter) over 30 frames; the first
     one lit, back to full (ported: gimmick `0xF7`, `CandleLight()`).
-    Ported (squeak/gimmicks.c's Light: the far view's colors start at the DS's start, full, and step up the same way).
+    Ported (squeak/logic.c's Light: the far view's colors start at the DS's start, full, and step up the same way).
   - **What only Fire or an unported gimmick opens** (the owner: every room reached), KatAM's star blocks, any attack breaking them
     (`SqueakRoomCollision()`): the cells Fire burns (the blocks grid's flag 0x800 under top byte 0x38: 4-2-3's start walled in by
     logs, 6-2-5's); the frozen blocks (the blocks grid's ice, top byte 0x28, drawn with its tile 0x220 or 0x221 over a main cell
@@ -1087,7 +1087,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     shows the third layer there: 1-1-4's grass, 3-4-7's tower bricks, room 0x495, which looked solid with no collision; the
     owner chose "Draw them empty"), and the switches chest.c's SqueakCreateSwitch (KatAMExpansionSqueakRooms.cs): pressed by a
     Kirby touching it or by an attack on it, a thrown one too (the owner: "If I throw a knife at them, they do not activate which
-    this doesn't happen in KatAM"; squeak/gimmicks.c's SqueakCreateButton(): the item holders' kind 1 | 0x80, harmless, unk68 0,
+    this doesn't happen in KatAM"; squeak/props.c's SqueakCreateButton(): the item holders' kind 1 | 0x80, harmless, unk68 0,
     and the holders' flags, not the hammer peg's 0x18B00, with which KatAM's collision pass never paired an attack with it; not
     inhaled, unk5C 0x20; checked in the GBA emulator, room 0x419's switch: a Cutter thrown from 48 pixels presses it, Kirby
     inhaling at it presses it and leaves it there), and by the Squeak Squad's own running into it (Squeakers, Spinni, Doc, Storo,
@@ -1514,7 +1514,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     in water or in air, pushes Kirby: (id - 0x10) / 4 its index, the index's low 2 bits the way (0 up, 1 right, 2 down, 3 left),
     the rest the strength (0.5, 1 or 2 pixels a frame, added to his position; measured in the DS emulator, 1-1-1's cells rewritten
     in the live grid). 14 rooms have them. In KatAM: a byte a cell (`SqueakCurrents()`: 0x80 | way << 2 | strength), and the
-    room's gimmick list entry 0xF3 (`squeak/gimmicks.c`'s `Currents()`) moves each Kirby in the room by it, never into a wall,
+    room's gimmick list entry 0xF3 (`squeak/cells.c`'s `Currents()`) moves each Kirby in the room by it, never into a wall,
     an up current taking away his fall. Checked in the GBA emulator (forced starts): 7-2-3's air current carries Kirby 2 pixels a
     frame, 7-1-3's water current 2 pixels a frame and he can't swim against it. The logic check's `curcheck.py`: every door and
     landing in the 14 rooms reached (a move against a strength-2 current not counted), none trapped.
@@ -1528,7 +1528,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     `SqueakCrumbleChain()`): each is a solid cell with a block record (no attack breaks it, nor does an inhale take it, as on the
     DS: the owner, of 0x51A's, "Attacks/inhale break them"; they were star blocks; the levels' planner still reads them as star
     blocks, `SqueakPlanCollision()`), drawn broken with the third layer alone (`burnt`),
-    leaving air, or water where its column stands in water (3-2-3's nine); `squeak/gimmicks.c`'s `Crumbles()` (the room's
+    leaving air, or water where its column stands in water (3-2-3's nine); `squeak/cells.c`'s `Crumbles()` (the room's
     gimmick list entry 0xF4: a cell list, each with how many hidden cells under it) breaks the one under a standing Kirby's
     middle 11 frames after KatAM sees him on it (12 in all), then its hidden cells 7 frames apart (`sub_08001408()`, the star
     blocks' own record), with KatAM's landing dust off its top either way and its block break sound (the DS's in 5-5-5, room 0x51A,
@@ -1621,12 +1621,12 @@ NiDL's natives were); one it lacks is ported onto KatAM's own object (`ROM Expan
 - **Sky rooms** (3-4-5, 8-3-6, 8-3-7): a warp star flies across them and lands in the room after; the level planner counts the room
   the ride lands in (`SqueakRides()`), never the one it crosses.
 - **Searching for chests**: the Squeaks look for the nearest chest and the one they touched every frame. Walking all 128 task slots
-  for it was 17% of a lair's frame; they now follow the live task list (`NextObject()` in `squeakers.c`), as the game's own loop.
+  for it was 17% of a lair's frame; they now follow the live task list (`FOR_EACH_TASK` in `tasks.h`), as the game's own loop.
 - **Lairs**: the fight's area is the whole room (`SqueakArena()`), not one screen over the landing floor. A lair whose fight the
   randomizer changed has its Squeakers' x set to 0x7FF0 (`OffStageX`): the game spawns only templates near the camera, so they
   never appear, and the Map Viewer skips templates there.
 - **Big Metalun's rock droppers** (gimmick 8, fed by the random relay 0x17) rain only while a mini-boss is alive in the room with a
-  Kirby inside its template's fight area (`MinibossFighting()` in `gimmicks.c`).
+  Kirby inside its template's fight area (`MinibossFighting()` in `logic.c`).
 - **Rooms a ride crosses**: a warp star's ride flies from its room through others into the one it lands in; the DS puts a star at
   each crossed room's edge to carry the flight on (7-2-2: 7-2-1's star flies through it into 7-2-3). A crossed room's arrival is
   that edge, not a place to stand: the planner marks them (`SqueakPlanRoom.Crossed`) and throws Kirby into none.

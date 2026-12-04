@@ -100,7 +100,7 @@ void *CreateNidlBoss(struct ObjectTemplate *template, u8 playerId) {
     sNidlBosses[boss].init(n);
     NidlSetFrame(n, 0);
     ObjectInitSprite(obj);
-    obj->base.sprite.unk14 = 0x6C0;
+    obj->base.sprite.unk14 = MIDBOSS_DEPTH;
     NidlInitPalette(n);
     NidlUploadHurtTiles(n);
     NidlBossStart(obj);

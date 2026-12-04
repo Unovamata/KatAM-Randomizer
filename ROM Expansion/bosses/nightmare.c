@@ -7,6 +7,7 @@
 #include "code_0806F780.h"
 #include "task.h"
 #include "constants/songs.h"
+#include "../tasks.h"
 
 static s32 ScreenX(struct Object *obj) {
     return gCurLevelInfo[obj->base.unk56].viewportPosition.x >> 8;
@@ -568,10 +569,9 @@ static struct NightmareIntro *IntroOf(u16 room) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct NightmareIntro *intro;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != NightmareIntroMain) continue;
         intro = TaskGetStructPtr(t);
         if (intro->e.roomId == room && !(intro->e.flags & 0x1000)) return intro;
@@ -1983,8 +1983,7 @@ static void Orphan(struct Fight *f) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == ShotMain && ((struct ObjectBase *)TaskGetStructPtr(t))->parent == f)
             ((struct ObjectBase *)TaskGetStructPtr(t))->flags |= 0x1000;
         if (t->main == EffectMain && ((struct EffectObject *)TaskGetStructPtr(t))->parent == f)
@@ -2033,8 +2032,7 @@ void *NightmareFightOf(u16 room) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == FightMain && ((struct Fight *)TaskGetStructPtr(t))->obj != NULL
             && ((struct Fight *)TaskGetStructPtr(t))->obj->base.roomId == room)
             return TaskGetStructPtr(t);
@@ -2066,10 +2064,9 @@ void *NightmareFightIn(u16 room) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct Fight *f;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != FightMain) continue;
         f = TaskGetStructPtr(t);
         if (f->obj == NULL || f->obj->base.roomId != room || f->obj->unk78 != NightmareMain || f->box == BOX_NONE

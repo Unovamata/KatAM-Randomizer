@@ -29,6 +29,7 @@
 #include "squeak.h"
 #include "save.h"
 #include "agb_sram.h"
+#include "tasks.h"
 
 #define BIG_BLOCKS 4032         // Squeak Squad's biggest room (Cushy Cloud 1's first, 96 x 42): KatAMExpansionRooms.cs's BigRoomBlocks;
 #define BIG_ZONES (BIG_BLOCKS + 4)
@@ -71,7 +72,7 @@ u16 gNidlGridRoom = 0xFFFF;
 #define BIG_AREA ((u8 *)gEwramHeap + NIDL_HEAP_SIZE + NIDL_VISITED_SIZE)
 // (the area's address, for what uses it while no room is loaded: collection.c's Collection Room);
 u8 *const gNidlBigArea = BIG_AREA;
-/* SqueakMailOf(); The Squeak Squad gimmicks' messages of the room in a slot (squeak/gimmicks.c), the heap's last 0x100 bytes, after
+/* SqueakMailOf(); The Squeak Squad gimmicks' messages of the room in a slot (squeak/logic.c), the heap's last 0x100 bytes, after
  * the slots' tilemaps (not saved: cleared as a room is loaded in its slot); */
 #define SQUEAK_MAIL_SIZE 0x100
 struct SqueakMail *SqueakMailOf(u8 slot) {
@@ -393,10 +394,9 @@ static u8 PaletteSlotsInUse(void) {
     u16 n;
 
     // (every task's object's sprite: an ObjectBase's (kinds 1, 2) or an EffectObject's (3); a task that's no object may mark one);
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct ObjectBase *o;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         o = TaskGetStructPtr(t);
         if (o->header.kind == 1 || o->header.kind == 2) pal = o->sprite.palId;
         else if (o->header.kind == 3) pal = ((struct EffectObject *)o)->sprite.palId;
@@ -708,7 +708,7 @@ void BigFillLevelInfo(u8 playerId, u16 roomId, const u16 **arg2, const u16 **arg
 
     levelInfo->unk5FA = levelInfo->currentRoom;
     levelInfo->currentRoom = roomId;
-    // (a chase ends when the player's Kirby goes to a room of another: squeak/gimmicks.c);
+    // (a chase ends when the player's Kirby goes to a room of another: squeak/logic.c);
     if (roomId != 0xFFFF) SqueakChaseRoom(playerId, roomId);
 
     if (roomId != 0xFFFF) {
@@ -915,7 +915,7 @@ void BigFillLevelInfo(u8 playerId, u16 roomId, const u16 **arg2, const u16 **arg
                 gUnk_02026D50[levelInfo->unk65E] |= 4;
 
             gUnk_02023518[levelInfo->unk65E] = gRoomProps[roomId].songIdx;
-            // (its Squeak Squad gimmicks' messages cleared and their task made: squeak/gimmicks.c);
+            // (its Squeak Squad gimmicks' messages cleared and their task made: squeak/logic.c);
             SqueakGimmicksLoaded(playerId, roomId, levelInfo->unk65E);
 
             {

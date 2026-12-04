@@ -46,6 +46,7 @@
 #include "data.h"
 #include "constants/kirby.h"
 #include "constants/object_types.h"
+#include "../tasks.h"
 
 void KirbyEnterWater(struct Kirby *);
 void KirbyStartWaterMovement(struct Kirby *);
@@ -294,10 +295,9 @@ static struct Object *GrabTouchBox(struct Kirby *kirby, s8 left, s8 top, s8 righ
     }
     box[1] = feet - (top << 8);
     box[3] = feet - (bottom << 8);
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct Object *obj;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         obj = TaskGetStructPtr(t);
         if (!Grabbable(obj, kirby)) continue;
         HitBox(&obj->base, r);
@@ -1752,7 +1752,7 @@ static void BubbleBig(struct Kirby *kirby) {
  *   6 (grabs), 8 and 9 besides Kirby's own: here his unk5C shuts out KatAM's enemies' own kind (0x80: an enemy's body and the attacks
  *   that keep InitObject's 0x82), so touching them doesn't hurt him; their other kinds (fire 0x100...) and the stage's spikes do. His
  *   body doesn't hurt them either (logged on the DS: a Waddle Dee pressed against him, neither hurt; KatAM's touch hurts both: his
- *   unk68's 0x80 off). The currents don't move him (the DS's flag 0x800000: squeak/gimmicks.c's Currents).
+ *   unk68's 0x80 off). The currents don't move him (the DS's flag 0x800000: squeak/cells.c's Currents).
  * • B (0x020CAF44): in the air with Down held, the stomp; else with the scroll (HasScroll 22), the roll; else nothing (no inhale: the
  *   DS's 0x02017DE4). In water, the water's own attack (KatAM's).
  * • The stomp (0x020CADD0, 0x020CAC54, 0x020CAA64): stopped where he is, metal_ext's 26 (24 frames; sound 0x16D), then straight down

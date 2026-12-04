@@ -28,6 +28,7 @@
 #include "squeak.h"
 #include "task.h"
 #include "main.h"
+#include "tasks.h"
 
 #define NIDL_CHEST_SHARD 0x40
 #define NIDL_CHEST_RISE 0x18    // how far above the chest's floor the shard floats (pixels);
@@ -340,8 +341,7 @@ static void SqueakEnemyChestWait(struct Chest *chest) {
         enemy = HELD_BY(chest) = NULL;
     if (enemy == NULL) {
         // (the enemy's object, once it's come: the live list, as KatAM runs it, not its 128 slots);
-        for (t = &gTasks[0], n = 0; n < MAX_TASK_NUM && t->next; n++) {
-            t = (struct Task *)(IWRAM_START + t->next);
+        FOR_EACH_TASK(t, n) {
             if (t->main != ObjectMain) continue;
             obj = TaskGetStructPtr(t);
             if (obj == &chest->obj || obj->base.roomId != chest->obj.base.roomId || (obj->base.flags & 0x1000) || obj->objTemplate == NULL
@@ -434,10 +434,9 @@ static void CannonLead(struct Kirby *kirby) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct ObjectBase *box;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != sub_080840B8) continue;
         box = TaskGetStructPtr(t);
         if (box->parent != kirby) continue;

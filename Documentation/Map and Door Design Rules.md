@@ -247,7 +247,7 @@ of) must pass after any change.
     (the owner: "Why is there a door in daroach's first phase fight [...] the warp should send me to the next phase automatically"):
     Dark Daroach's room once his defeat has played out, into the dark star's chase, and the room the ride after the chase lands in
     (0x5DF), into the room before Dark Nebula's (0x5E1, with its tomato), whose own door leads into his fight (the owner: "Room 0x5DF
-    skips the entrance 0x5E1"; `SqueakPhaseWarps`, squeak/gimmicks.c's `PhaseWarp`); a warp star ride of the DS's still leads on
+    skips the entrance 0x5E1"; `SqueakPhaseWarps`, squeak/logic.c's `PhaseWarp`); a warp star ride of the DS's still leads on
     where it does; the last two rooms, copies of his room and the one before it, are on no way (so he's fought once); world 8's
     deepest stage has no way on, its goal game ending its path, as other path ends do;
   - the hidden two-way door between worlds leads into the next world's first stage;
@@ -382,7 +382,7 @@ of) must pass after any change.
   one way out each; their mini-boss, the DS's Squeak by default at its spot there, is one the randomizer's mini-boss
   randomization picks too (Include Bosses: any boss), a boss standing on the floor Kirby lands on (`SQUEAK_LAIR_FIGHT`,
   `SqueakBossFloor()`). A lair's way out shows only once its mini-boss is beaten, with or without the NiDL ROM (the owner: "Do make
-  sure that these exits only appear after defeating the miniboss only"; `squeak/gimmicks.c`'s `LairExit()`).
+  sure that these exits only appear after defeating the miniboss only"; `squeak/logic.c`'s `LairExit()`).
 
 ## 9. Every place gets you back out
 

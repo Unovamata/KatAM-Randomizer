@@ -30,6 +30,7 @@
 #include "main.h"
 #include "task.h"
 #include "constants/object_types.h"
+#include "tasks.h"
 
 void sub_080534D0(struct Kirby *);  // a flight's step (kirby.c);
 void sub_0808EEF4(void);            // the star Kirby rides, following him (code_0806F780.c, sub_0808EDB8's task);
@@ -86,10 +87,9 @@ static void NidlRideDropStar(struct Kirby *kirby) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct EffectObject *star;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != NidlRideStar) continue;
         star = TaskGetStructPtr(t);
         if (star->parent == kirby) star->flags |= 0x1000;
@@ -117,17 +117,13 @@ void BonusSetFunc(struct Object *);
 static void RideItems(struct Kirby *kirby) {
     struct Task *t = &gTasks[0];
     u8 n;
+    struct Object *obj;
 
     if (kirby->hp <= 0 || kirby->base.unk56 >= gNumHumanPlayers) return;
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        struct Object *obj;
+    FOR_EACH_OBJECT_IN(t, n, obj, kirby->base.roomId) {
         s32 dx, dy;
 
-        t = (struct Task *)(IWRAM_START + t->next);
-        obj = TaskGetStructPtr(t);
-        if (obj->base.header.kind != 1 || obj->type < OBJ_SMALL_FOOD || obj->type > OBJ_INVINCIBLE_CANDY || obj->base.roomId != kirby->base.roomId
-            || (obj->base.flags & (0x1000 | 0x800 | 0x400)))
-            continue;
+        if (obj->type < OBJ_SMALL_FOOD || obj->type > OBJ_INVINCIBLE_CANDY || (obj->base.flags & (0x800 | 0x400))) continue;
         dx = obj->base.x - kirby->base.x;
         dy = obj->base.y - kirby->base.y;
         if (dx <= -RIDE_REACH || dx >= RIDE_REACH || dy <= -RIDE_REACH || dy >= RIDE_REACH) continue;
@@ -262,49 +258,4 @@ void NidlRideStar(void) {
         star->flags &= ~0x400;
     sub_0808EEF4();
     if (NIDL_RIDE_SIZED(pa)) NidlShrink(first, star->sprite.x, star->sprite.y, pa, NIDL_RIDE_MATRIX);
-}
-
-/* ExpansionScreenShake(); RequestScreenShake, every shake of KatAM's, NiDL's and Squeak Squad's (detoured with the warp star's:
- * KatAMExpansionRooms.cs's WarpRideDetours()), all by the same rules (the owner: "rework the way the screenshake works, it's too
- * inconsistent across the board in KatAM, NiDL, and SS. Make a screenshake system that is consistent across all versions"):
- * - KatAM's levels for all: 1 a short shake (14 frames), 2 a middling one (18), 3 a big one (24), 4-6 one that goes on till it's
- *   stopped (sub_080700D8); NiDL's and Squeak Squad's quakes are given the level of their length (nidl_boss.c, squeak/gimmicks.c);
- * - a shake asked for while one as strong or stronger is going in its room is that one: KatAM's restarted it at each request, so
- *   the same blow shook for as long as it was repeated (a thing landing every few frames, a slide through a wall of blocks: the
- *   owner, "Room 0x4A0 do down and B on the star blocks [...] the huge screen vibration bug"); a stronger one takes over;
- * - a block an attack breaks (sub_08036CBC) shakes the screen when the attack is a heavy one (its unk68's 0x10000000: an ability
- *   Kirby's slide): KatAM's lightest (1) in every room, as above; */
-#define SHAKE_HEAVY_HIT 0x10000000
-#define SHAKE_ON 0x100
-#define SHAKE_TIMED_MOST 3
-struct ExpansionShake {
-    void (*original)(u16, struct ObjectBase *);
-};
-struct ExpansionShakeSlot {
-    u16 flags;
-    u16 roomId;
-    s16 timer;
-    u8 level;
-};
-
-const struct ExpansionShake gExpansionShake = { NULL };
-// Room for the trampoline KatAMExpansionRooms.cs writes;
-const u32 gExpansionShakeTrampoline[8] = { 0 };
-
-void ExpansionScreenShake(u16 level, struct ObjectBase *obj) {
-    u8 strength;
-
-    if (obj == NULL) return;
-    if (obj->header.kind == 2 && (obj->unk68 & SHAKE_HEAVY_HIT)) level = (level & ~0xFF) | 1;
-    strength = level & 0xFF;
-    if (gUnk_03000518 != NULL) {
-        const struct ExpansionShakeSlot *slot = TaskGetStructPtr(gUnk_03000518);
-        u8 i;
-
-        // (one going on: a timed one as strong or stronger, or the same lasting one);
-        for (i = 0; i < 4; i++)
-            if (slot[i].roomId == obj->roomId && (slot[i].flags & SHAKE_ON)
-                && (strength <= SHAKE_TIMED_MOST ? slot[i].level >= strength : slot[i].level == strength)) return;
-    }
-    gExpansionShake.original(level, obj);
 }

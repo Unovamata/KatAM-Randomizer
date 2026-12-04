@@ -34,6 +34,7 @@
 #include "task.h"
 #include "random.h"
 #include "constants/songs.h"
+#include "../tasks.h"
 
 void sub_08034C9C(u8);
 void sub_08035E28(u8);
@@ -272,11 +273,10 @@ u8 StarRodHits(u16 room, s32 x, s32 y, s32 reach) {
     struct Task *t = &gTasks[0];
     u8 n, hits = 0;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct StarRodStar *star;
         s32 dx, dy;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != StarRodStarMain) continue;
         star = TaskGetStructPtr(t);
         if (!star->sinks || star->burst || star->hitIn || star->base.roomId != room || (star->base.flags & 0x1000)) continue;
@@ -338,8 +338,7 @@ void StarRodForget(void *fight) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == StarRodStarMain && ((struct StarRodStar *)TaskGetStructPtr(t))->fight == fight)
             ((struct StarRodStar *)TaskGetStructPtr(t))->fight = NULL;
     }
@@ -569,8 +568,7 @@ void StarRodFightOver(struct Object *orb) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == StarRodRiderMain) {
             struct StarRodRider *r = TaskGetStructPtr(t);
             if (r->orb == orb) r->orb = NULL;
@@ -583,8 +581,7 @@ static struct StarRodRider *RiderOf(struct Kirby *kirby) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == StarRodRiderMain && ((struct StarRodRider *)TaskGetStructPtr(t))->kirby == kirby) return TaskGetStructPtr(t);
     }
     return NULL;

@@ -50,6 +50,7 @@
 #include "sprite.h"
 #include "malloc_vram.h"
 #include "constants/songs.h"
+#include "../tasks.h"
 
 void ArenaSink(struct Object *, s32);
 void ArenaRise(struct Object *, s32);
@@ -346,8 +347,7 @@ static struct OrbTrails *OrbTrails(struct PowerOrb *o) {
     struct OrbTrails *ts;
     u8 i;
 
-    for (i = 0; i < MAX_TASK_NUM && t->next; i++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, i) {
         if (t->main == OrbTrailsMain && ((struct OrbTrails *)TaskGetStructPtr(t))->o == o) return TaskGetStructPtr(t);
     }
     t = TaskCreate(OrbTrailsMain, sizeof(struct OrbTrails), 0x3500, TASK_USE_EWRAM, OrbTrailsDestroy);
@@ -941,11 +941,10 @@ bool32 PowerOrbShotNear(struct Object *obj, s32 x, s32 y, s32 *shotY) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct OrbShot *shot;
         s32 dx, dy;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != OrbShotMain) continue;
         shot = TaskGetStructPtr(t);
         if (shot->base.parent != obj || shot->base.roomId != obj->base.roomId || (shot->base.flags & 0x1000) || shot->vx >= 0) continue;
@@ -976,8 +975,7 @@ static void OrbShotsGone(struct PowerOrb *o) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == OrbShotMain && ((struct OrbShot *)TaskGetStructPtr(t))->base.parent == o)
             ((struct OrbShot *)TaskGetStructPtr(t))->base.flags |= 0x1000;
         else if (t->main == OrbTrailMain && ((struct EffectObject *)TaskGetStructPtr(t))->parent == o)
@@ -1349,10 +1347,9 @@ static struct OrbEnd *OrbEndOf(u16 room) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct OrbEnd *end;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != OrbEndMain) continue;
         end = TaskGetStructPtr(t);
         if (end->e.roomId == room && !(end->e.flags & 0x1000)) return end;

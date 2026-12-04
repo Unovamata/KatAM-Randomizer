@@ -71,10 +71,3 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   does Tedhaun, which gives Ghost on the DS.)
 - The owner: "Do Ice abilities can put out fire objects in the original Squeak Squad." (Done for the candles: a lit one goes out at an
   Ice Kirby's attack. The lava rooms' fire columns burn on their timers as before: does the DS's Ice put those out too?)
-
-## 5. Code refinement
-- The owner, on the architecture review's seven candidates: "Do all of them". (The C# ones are done: the Squeak room module, the
-  cell word decoded once, placement and rewards out of SqueakObjects(), the typed template view, the room-logic entry list with its
-  ids in squeak.h's one table. Still to do, in the ROM Expansion's C: the object scan helper for the task walks, one cell break queue
-  for the crumbles and burns, squeak/gimmicks.c split by gimmick family, the screen shake in its own file, the chest margins named,
-  one mid-boss depth.)

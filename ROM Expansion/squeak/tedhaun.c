@@ -145,8 +145,7 @@ static const struct SqueakBoxes sTedhaunBoxData = { sTedhaunBoxes, sTedhaunBoxAn
  * pixels up and down (0x0210232C: up on its frames 0 of 8, down on 2); thrown 2.8 ahead and 0.8 up (KatAM's 16ths: his back) hurt as
  * he lands; let go as he is; */
 #define HOLD_X -8
-#define MIDBOSS_DEPTH 0x6C0   // (squeak.c's CreateSqueakMidboss: KatAM's mini-bosses');
-#define HOLD_DEPTH 0x680
+#define HOLD_DEPTH 0x680      // (a step nearer than MIDBOSS_DEPTH, nidl.h's);
 static const struct Kirby_110 sHold[] = { { HOLD_X, 1, -1, 0xFF, 0x57, 0x400 }, { 0, 0, 0, 1, 0, 0x400 } };
 static const struct Kirby_110 sHoldUp[] = { { HOLD_X, -1, -1, 0xFF, 0x57, 0x400 }, { 0, 0, 0, 1, 0, 0x400 } };
 static const struct Kirby_110 sHoldDown[] = { { HOLD_X, 3, -1, 0xFF, 0x57, 0x400 }, { 0, 0, 0, 1, 0, 0x400 } };

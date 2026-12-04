@@ -34,6 +34,8 @@
 // (and type 0x44, OBJ_EMPTY_44, as much a boss to KatAM: the bosses that don't fit in type 0x43's 256 frames, KatAMExpansion.cs's BossTypeOf);
 #define NIDL_BOSS_TYPE_2 OBJ_EMPTY_44
 #define NidlIsBoss(obj) ((obj)->type == NIDL_BOSS_TYPE || (obj)->type == NIDL_BOSS_TYPE_2)
+// (the depth, sprite.unk14, the ported mini-bosses and bosses are drawn at, NiDL's and Squeak Squad's: KatAM's mini-bosses');
+#define MIDBOSS_DEPTH 0x6C0
 /* NidlOnFloor(); A mini-boss's spot from its template (NiDL's: the middle of the cell it stands in) on the floor under that cell:
  * its box's bottom (unk3F) on the cell's bottom. The enemies' snap (to the cell edge under the box's bottom) put the big ones
  * (Bugzzy, Mr. Tick-Tock, Fire Lion: bottoms past 23 pixels) a cell lower: in the ground, or through a floor a cell thick; */

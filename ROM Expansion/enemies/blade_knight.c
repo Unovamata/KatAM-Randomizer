@@ -19,6 +19,7 @@
 #include "../nidl.h"
 #include "constants/songs.h"
 #include "task.h"
+#include "../tasks.h"
 
 // Frames: NiDL's 4 to 16 (walking 4-9, slashing 10-16), numbered from 0. Its hurt frame is NiDL's 3;
 #define FRAME(nidl) ((nidl) - 4)
@@ -141,10 +142,9 @@ static bool8 Threatened(struct Object *obj) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct ObjectBase *other;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         other = TaskGetStructPtr(t);
         if (other->header.kind != 2 || (u32)other->parent < (u32)gKirbys || (u32)other->parent >= (u32)(gKirbys + 4)) continue;
         if (other->roomId != obj->base.roomId || (other->flags & 0x1000)) continue;

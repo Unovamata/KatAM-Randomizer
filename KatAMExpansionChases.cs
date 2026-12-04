@@ -4,7 +4,7 @@ namespace KatAMRandomizer {
          * last random KatAM spawns should be random and optional with a toggle in the randomizer. Since KatAM's chests can not be stolen like
          * Squeak Squad's, the main cast mouses should be faster, more aggresive and go for Kirby to incentivize this chase aspect"): of
          * KatAM's rooms with a big chest (no fight in them, not the tutorial's), one in KatamChaseShare picked from the seed, each a chase
-         * of its own (squeak.h's "The chases": its key KatamChaseFirstKey on, its gimmick list in squeak/gimmicks.c's gSqueakChaseRooms):
+         * of its own (squeak.h's "The chases": its key KatamChaseFirstKey on, its gimmick list in squeak/logic.c's gSqueakChaseRooms):
          * a wall at its chest, and one to three Squeaks (Spinni, Doc, Storo, a Squeaker of any color, picked from the seed) at its own
          * enemies' spots at least KatamChaseNear pixels from the chest (none: its other objects' spots, items' and doors', places KatAM's
          * own put things), out once the wall's passed, after Kirby at their angry pace; */
@@ -47,7 +47,7 @@ namespace KatAMRandomizer {
             return rooms;
         }
 
-        /* AddKatamChases(); The picked rooms' chases: each one's gimmick list (squeak/gimmicks.c: count, key, then 24 bytes an entry: its
+        /* AddKatamChases(); The picked rooms' chases: each one's gimmick list (squeak/logic.c: count, key, then 24 bytes an entry: its
          * wall, its Squeaks) and gSqueakChaseRooms (8 bytes a room: its id, its list); the rooms picked kept for the spoiler log; */
         public static List<(int room, List<string> squeaks)> KatamChases { get; } = new List<(int, List<string>)>();
         static string AddKatamChases(byte[] rom, KatAMExpansionCode.Version version, List<KatamChaseRoom> candidates, int seed, ref int cursor) {

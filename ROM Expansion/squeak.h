@@ -91,31 +91,31 @@ enum {
     SQUEAK_DARK_NEBULA_BOLT,    // His bolts and their cage;
     SQUEAK_DARK_NEBULA_BURN,    // The floor his flames set burning;
     SQUEAK_DARK_STAR,           // Enemy 0x3E: the dark star Kirby chases before Dark Nebula;
-    SQUEAK_SWITCH,              // Graphics only: Squeak Squad's small star switch (squeak/gimmicks.c), up and pressed;
-    SQUEAK_SHUTTER,             // Graphics only: the shutters (squeak/gimmicks.c), a stone pillar upright, turned 90 and 270 degrees,
+    SQUEAK_SWITCH,              // Graphics only: Squeak Squad's small star switch (squeak/props.c), up and pressed;
+    SQUEAK_SHUTTER,             // Graphics only: the shutters (squeak/props.c), a stone pillar upright, turned 90 and 270 degrees,
     SQUEAK_SHUTTER_90,          // and spikes up and down; each its every cell, the DS's animations 0 shut, 1 opening, 2 open, 3 shutting;
     SQUEAK_SHUTTER_270,
     SQUEAK_NEEDLE,
     SQUEAK_NEEDLE_180,
-    SQUEAK_FIRE,                // Graphics only: the fire columns (squeak/gimmicks.c), up, down, and turned 270 and 90 degrees;
+    SQUEAK_FIRE,                // Graphics only: the fire columns (squeak/props.c), up, down, and turned 270 and 90 degrees;
     SQUEAK_FIRE_180,
     SQUEAK_FIRE_270,
     SQUEAK_FIRE_90,
-    SQUEAK_GRASS,               // Graphics only: the grass tufts (squeak/gimmicks.c), A, B and C, each small and large, and the barrel;
+    SQUEAK_GRASS,               // Graphics only: the grass tufts (squeak/props.c), A, B and C, each small and large, and the barrel;
     SQUEAK_GRASS_LAST = SQUEAK_GRASS + 5,
     SQUEAK_BARREL,
-    SQUEAK_ICICLE,              // Graphics only: the icicles (squeak/gimmicks.c);
-    SQUEAK_ROCK,                // Graphics only: the falling rocks (squeak/gimmicks.c);
-    SQUEAK_FLOOR,               // Graphics only: the moving platforms (squeak/gimmicks.c);
-    SQUEAK_THUNDER,             // Graphics only: the thunder clouds (squeak/gimmicks.c);
-    SQUEAK_BOULDER,             // Graphics only: the rolling boulders (squeak/gimmicks.c), its roll animation 3;
-    SQUEAK_CANDLE,              // Graphics only: the candles (squeak/gimmicks.c), 0 lit, 1 out;
-    SQUEAK_PEDESTAL,            // Graphics only: the Squeak Squad ability room's pedestals (squeak/gimmicks.c), animation n - 1 the
+    SQUEAK_ICICLE,              // Graphics only: the icicles (squeak/props.c);
+    SQUEAK_ROCK,                // Graphics only: the falling rocks (squeak/props.c);
+    SQUEAK_FLOOR,               // Graphics only: the moving platforms (squeak/platforms.c);
+    SQUEAK_THUNDER,             // Graphics only: the thunder clouds (squeak/platforms.c);
+    SQUEAK_BOULDER,             // Graphics only: the rolling boulders (squeak/props.c), its roll animation 3;
+    SQUEAK_CANDLE,              // Graphics only: the candles (squeak/props.c), 0 lit, 1 out;
+    SQUEAK_PEDESTAL,            // Graphics only: the Squeak Squad ability room's pedestals (squeak/pedestals.c), animation n - 1 the
     SQUEAK_PEDESTAL_ICON,       // pedestal of Squeak Squad's ability n: its stand (and its icon's pieces in the stand's palette), and
                                 // its icon's other pieces (each in one of the DS's other palettes), drawn over it by a sprite of its own;
     SQUEAK_ICE_FLOOR,           // Graphics only: Dark Nebula's ice floor (squeak/dark_nebula.c's IceFloor()), the stage's ice blocks;
     SQUEAK_SCROLL_ICON,         // Graphics only: the Ability Scrolls' icons (collection/skill, one an animation, in the scrolls' order: chest.c's popup);
-    SQUEAK_GRASS_FLAMES,        // Graphics only: the grass tufts' flames as they burn (squeak/gimmicks.c's GrassFlames()), grass_A_L's;
+    SQUEAK_GRASS_FLAMES,        // Graphics only: the grass tufts' flames as they burn (squeak/props.c's GrassFlames()), grass_A_L's;
     SQUEAK_ENEMY_COUNT,
 };
 
@@ -142,7 +142,7 @@ enum { SQUEAK_STAR_SPIT, SQUEAK_STAR_AHEAD, SQUEAK_STAR_BEHIND, SQUEAK_STAR_SWOR
 // (a fixed cannon's template unk11, chest.c's SqueakCreateCannon; the frames it waits with a Kirby in it, as Squeak Squad's);
 #define SQUEAK_CANNON 0x9E
 #define SQUEAK_CANNON_TURNING 0x9D
-// (a switch's and a shutter's template unk11, on object 0x8D: squeak/gimmicks.c's SqueakCreateSwitch);
+// (a switch's and a shutter's template unk11, on object 0x8D: squeak/props.c's SqueakCreateSwitch);
 #define SQUEAK_SWITCH_OBJECT 0x9C
 #define SQUEAK_SHUTTER_OBJECT 0x9B
 #define SQUEAK_FIRE_OBJECT 0x9A
@@ -157,8 +157,8 @@ enum { SQUEAK_STAR_SPIT, SQUEAK_STAR_AHEAD, SQUEAK_STAR_BEHIND, SQUEAK_STAR_SWOR
 #define SQUEAK_BOULDER_OBJECT 0x91
 #define SQUEAK_CANDLE_OBJECT 0x90
 #define SQUEAK_PEDESTAL_OBJECT 0x8F
-#define SQUEAK_FLAME_OBJECT 0x8E     // (the lowest: squeak/gimmicks.c's SqueakGimmickAnim() draws SQUEAK_FLAME_OBJECT to SQUEAK_SHUTTER_OBJECT by their look);
-/* The gimmicks' messages (squeak/gimmicks.c): per loaded room's slot (gCurLevelInfo[].unk65E) its room, how many times a room was
+#define SQUEAK_FLAME_OBJECT 0x8E     // (the lowest: squeak/props.c's SqueakGimmickAnim() draws SQUEAK_FLAME_OBJECT to SQUEAK_SHUTTER_OBJECT by their look);
+/* The gimmicks' messages (squeak/logic.c): per loaded room's slot (gCurLevelInfo[].unk65E) its room, how many times a room was
  * loaded in it, and a byte per gimmick of the room's list, the kind + 1 of the message waiting for it (rooms.c keeps them after the
  * EWRAM heap: SqueakMailOf()); */
 #define SQUEAK_MAIL_GIMMICKS 60
@@ -168,7 +168,7 @@ struct SqueakMail {
     u8 unused;
     u8 box[SQUEAK_MAIL_GIMMICKS];
 };
-/* The rooms' logic lists' entry types (gSqueakGimmickRooms, gSqueakChaseRooms: squeak/gimmicks.c's task runs them,
+/* The rooms' logic lists' entry types (gSqueakGimmickRooms, gSqueakChaseRooms: squeak/logic.c's task runs them,
  * KatAMExpansionSqueakRooms.cs' SqueakEntryList writes them): the DS's own gimmicks the task runs (their type in the room's map),
  * then the entries made past them. One table for both sides: build.sh writes every GIMMICK_ define here, and SQUEAK_MAIL_GIMMICKS,
  * into KatAMExpansionCode.cs' Entries, which the C# reads (GIMMICK_CHASE_SPAWN: Entries.ChaseSpawn); keep only entry types here; */
@@ -348,9 +348,9 @@ enum {
     SQUEAK_FX_DOC_BOMB,
     SQUEAK_FX_DOC_SMOKE,
     SQUEAK_FX_YADGAINE_SHELL,   // Yadgaine's shell (its stage's picture: KatAMExpansionSqueak.cs's SqueakShell, at three quarters of its size);
-    SQUEAK_FX_LAVA_SPARK,       // Gimmick 0x19's (squeak/gimmicks.c's Emitter): yakumono/spark's animation 0, a lava spark;
+    SQUEAK_FX_LAVA_SPARK,       // Gimmick 0x19's (squeak/logic.c's Emitter): yakumono/spark's animation 0, a lava spark;
     SQUEAK_FX_WATER_BUBBLE,     // and yakumono/bubble's 0, a water bubble;
-    SQUEAK_FX_STREAM,           // Gimmick 0x18's (squeak/gimmicks.c's Streaks): yakumono/stream's animations 0-2, wind streaks;
+    SQUEAK_FX_STREAM,           // Gimmick 0x18's (squeak/logic.c's Streaks): yakumono/stream's animations 0-2, wind streaks;
     SQUEAK_FX_STREAM_1,
     SQUEAK_FX_STREAM_2,
     SQUEAK_FX_SNOW,             // and yakumono/snow's 0 and 1, snowflakes;
@@ -609,7 +609,7 @@ void SqueakMidbossUpdate(struct SqueakObject *);
 void SqueakBossWatch(struct Object *);
 s32 SqueakBossFloor(struct SqueakObject *);
 
-/* The chases (squeak/gimmicks.c, KatAMExpansionSqueakRooms.cs; the owner's: "an invisible trigger wall on the position of the chest,
+/* The chases (squeak/logic.c, KatAMExpansionSqueakRooms.cs; the owner's: "an invisible trigger wall on the position of the chest,
  * the height of the wall will be of the entire room ... whenever the player passes that threshold, the chase will activate"): a room's
  * gimmick list carries its chase's key (its unused[0]: a Squeak Squad stage's, shared by its rooms; a KatAM room's own), a wall at its
  * chest (GIMMICK_CHASE) and the Squeaks that come out once it's passed (GIMMICK_CHASE_SPAWN, as Squeak Squad's chase spawns, its

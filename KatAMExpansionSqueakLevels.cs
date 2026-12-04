@@ -375,7 +375,7 @@ namespace KatAMRandomizer {
          * Arena's: a hall of shelves, its copy abilities each on a pedestal), converted as the worlds' rooms are (its tiles, far view,
          * collision, tile animations: AddSqueakRooms()); its door (the doorway at the hall's right end, SqueakAbilityRoomDoor()) leads back
          * to the Squeak Squad hub's door to it (Central Circle's spot: where KatAM's ability room's door leads Kirby there), the hub's door
-         * landing Kirby on it; its pedestals (its .doe's items, kinds 0x17 on, Squeak Squad's ability the kind less 0x16) squeak/gimmicks.c's
+         * landing Kirby on it; its pedestals (its .doe's items, kinds 0x17 on, Squeak Squad's ability the kind less 0x16) squeak/pedestals.c's
          * (object 0x8D, its template's unk11 SqueakPedestalObject: unk12 the DS's ability, its look; unk14 KatAM's, SqueakPedestalAbility();
          * unk16 1 if its icon has pieces in the DS's other palettes), each on the floor under its spot, giving its ability to a Kirby with
          * none touching it, as KatAM's ability statues; its music KatAM's ability room's (the DS's room sets none); reached from the hub
@@ -502,7 +502,7 @@ namespace KatAMRandomizer {
          * without it KatAM's final boss; */
         static readonly (int area, int stage) SqueakFinalStage = (8, 4);
         /* SqueakPhaseWarp; The finale's stage going on by itself (PlanSqueakLevels()): from a room (Kirby's spot there: the room's arrival)
-         * to a room's cell (+ 1, as a door's), once its fight is won (AfterFight) or once Kirby's in (squeak/gimmicks.c's PhaseWarp()); */
+         * to a room's cell (+ 1, as a door's), once its fight is won (AfterFight) or once Kirby's in (squeak/logic.c's PhaseWarp()); */
         internal sealed record SqueakPhaseWarp(int Room, int X, int Y, int ToRoom, int ToX, int ToY, bool AfterFight);
         static readonly List<SqueakPhaseWarp> squeakPhaseWarps = new List<SqueakPhaseWarp>();
         public static IReadOnlyList<SqueakPhaseWarp> SqueakPhaseWarps => squeakPhaseWarps;

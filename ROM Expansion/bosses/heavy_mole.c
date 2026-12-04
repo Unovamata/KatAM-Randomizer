@@ -21,6 +21,7 @@
 #include "object.h"
 #include "functions.h"
 #include "constants/songs.h"
+#include "../tasks.h"
 
 void sub_0803D280(u8, u8);
 void ArenaScroll(struct Object *, s32, s32, s32);
@@ -1393,10 +1394,9 @@ static void Wrap(struct Fight *f) {
         l->unkC0[1].prevScrollX = 0x7FFF;
         l->unkC0[1].prevScrollY = 0x7FFF;
     }
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct ObjectBase *b;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->dtor != ObjectDestroy && t->dtor != ObjectBaseDestroy && t->dtor != NidlDestroy) continue;
         b = TaskGetStructPtr(t);
         if (b->header.kind == 3) {
