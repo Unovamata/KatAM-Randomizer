@@ -67,10 +67,11 @@ namespace KatAMRandomizer {
                     spawns.Add((x, y, character, variants[random.Next(variants.Length)]));
                     names.Add(SqueakPoolName(character));
                 }
-                List<byte> list = new List<byte> { 0, 0, 0, 0 };
-                AddChaseEntries(list, new SqueakChase((byte)(KatamChaseFirstKey + k), new List<(int, int)> { (r.ChestX, r.ChestY) }, spawns), 0);
-                int listAt = Allocate(ref cursor, list.Count, 4);
-                list.ToArray().CopyTo(rom, listAt);
+                SqueakEntryList entries = new SqueakEntryList(0);
+                entries.AddChase(new SqueakChase((byte)(KatamChaseFirstKey + k), new List<(int, int)> { (r.ChestX, r.ChestY) }, spawns));
+                byte[] list = entries.ToArray();
+                int listAt = Allocate(ref cursor, list.Length, 4);
+                list.CopyTo(rom, listAt);
                 WriteShort(rom, table + k * 8, r.Room);
                 WriteShort(rom, table + k * 8 + 2, 0);
                 WriteInt(rom, table + k * 8 + 4, listAt + 0x08000000);

@@ -54,7 +54,7 @@ done
 # KatAMExpansionCode.cs: per version, the code, the offsets (from 0x09000000) of the symbols KatAMExpansion.cs uses and what it
 # patches (versions/<version>.txt; USA's are the decompilation's);
 python3 - "$OUT" > ../KatAMExpansionCode.cs <<'PY'
-import subprocess, sys
+import re, subprocess, sys
 out = sys.argv[1]
 versions = [('usa', 'USA', 'B8KE', 0), ('europe', 'Europe', 'B8KP', 0), ('japan', 'Japan', 'B8KJ', 1)]
 names = ['CreateNidlEnemy', 'NidlStart', 'NidlCopyName', 'gNidlData']
@@ -167,6 +167,15 @@ print('        internal sealed record Version(string Name, string GameCode, int 
 print('                                       int NidlCopyName, int NidlData, int SpriteTables, int AnimCount, int SpawnTable, int ObjectParameters,')
 print('                                       int ObjectParameters2, int Names, int HitFlashBranch, int NameSite1, int NameSite2,')
 print('                                       IReadOnlyDictionary<string, int> CodeSymbols, IReadOnlyDictionary<string, int> RomSymbols);')
+# The rooms' logic lists' entry types (squeak.h's GIMMICK_ defines) and SQUEAK_MAIL_GIMMICKS: one table for the C and the C#
+# (KatAMExpansionSqueakRooms.cs' SqueakEntryList), GIMMICK_CHASE_SPAWN as Entries.ChaseSpawn;
+header = open('squeak.h').read()
+print("        // squeak.h's room-logic entry types (its GIMMICK_ defines) and SQUEAK_MAIL_GIMMICKS, for KatAMExpansionSqueakRooms.cs' SqueakEntryList;")
+print('        internal static class Entries {')
+for n, v in re.findall(r'^#define GIMMICK_(\w+)\s+(0x[0-9A-Fa-f]+|\d+)', header, re.M):
+    print(f"            public const byte {''.join(w.capitalize() for w in n.split('_'))} = {v};")
+print(f"            public const int MailGimmicks = {re.search(r'^#define SQUEAK_MAIL_GIMMICKS\s+(\d+)', header, re.M).group(1)};")
+print('        }')
 # The code first: static fields are initialized in order;
 for v, name, code, revision in versions:
     data = open(f'{out}/{v}.bin', 'rb').read()

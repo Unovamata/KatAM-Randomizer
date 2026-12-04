@@ -28,7 +28,7 @@
 #include "../abilities.h"
 #include "../squeak.h"
 
-/* The rooms' gimmick lists (KatAMExpansionSqueakRooms.cs, SqueakGimmickLists()): per Squeak Squad room (from SQUEAK_FIRST_ROOM) its
+/* The rooms' gimmick lists (KatAMExpansionSqueakRooms.cs, SqueakEntryList): per Squeak Squad room (from SQUEAK_FIRST_ROOM) its
  * list or NULL (no gimmick a task runs); a list is a count, then 24 bytes a gimmick: its type, its index in the room's list, its
  * spot (x, y: pixels, y down) and its parameters (the DS's table entry); */
 struct SqueakGimmickEntry {
@@ -109,33 +109,13 @@ struct SqueakSwitch {
 
 const struct SqueakSwitch gSqueakSwitch = { NULL };
 
-#define GIMMICK_TRIGGER 0x15
-#define GIMMICK_RELAY 0x16
-#define GIMMICK_RANDOM_RELAY 0x17
-#define GIMMICK_QUAKE 0x13
 #define QUAKE_REACH 64
 #define QUAKE_DONE 2
 #define RANDOM_RELAY_TARGETS 8
-#define GIMMICK_BLOCKS 0x10
-#define GIMMICK_CAMERA 0x14
-#define GIMMICK_EMITTER 0x19
 #define EMITTER_WAIT 100
-#define GIMMICK_STREAKS 0x18
-#define GIMMICK_LIGHT 0x12
-#define GIMMICK_SOUND 0x1A
-#define GIMMICK_CHASE 0xF0          // A chase's wall (squeak.h, "The chases"): its x the chest's, the room's whole height;
-#define GIMMICK_CHASE_SPAWN 0xF1    // A Squeak the chase brings: at its spot (KatAM's template spot), par[0] the character, par[1] its variant;
-#define GIMMICK_CHASE_CHEST 0xF6    // A chest the chase brings (the DS's chase-only chests): at its spot, par[0] its item, par[1] its number, par[2-3] its mark (unk16), par[4] its half flag, par[5] its type;
-#define GIMMICK_CANDLE_LIGHT 0xF7    // A room's candles' light (KatAMExpansionSqueakRooms.cs: in the rooms with candles): CandleLight();
 #define CHASE_NEAR 64               // (a chase's Squeak comes out once its spot is this near the screen, as KatAM's enemies as the camera nears them);
-#define GIMMICK_LAIR_EXIT 0xF2      // A Squeak Lair's way out (KatAMExpansionSqueakRooms.cs): its door at its spot's cell, opened once no mini-boss is left;
-#define GIMMICK_CURRENTS 0xF3       // A room's currents (KatAMExpansionSqueakRooms.cs's SqueakCurrents()): par[0-3] its grid's address;
-#define GIMMICK_CRUMBLES 0xF4       // A room's walk-once blocks (KatAMExpansionSqueakRooms.cs's SqueakCrumbles()): par[0-3] their list's address;
 #define CRUMBLES 8                  // (walk-once blocks breaking at once in a room);
-#define GIMMICK_BURNS 0xF8          // A room's cells only Fire burns (KatAMExpansionSqueakRooms.cs's SqueakBurns()): par[0-3] their list's address;
 #define BURNS 16                    // (cells burning at once in a room: a cannon shot through a column of ice, its spread);
-#define GIMMICK_FUSE_WICK 0xF9      // A fuse lit from the side (KatAMExpansionSqueakRooms.cs's SqueakFuse()): its object's template spot: FuseWick();
-#define GIMMICK_PHASE_WARP 0xF5     // The finale's way on from a fight (KatAMExpansionSqueakLevels.cs' SqueakPhaseWarps): par[0-1] the room, par[2-3] the cell + 1, par[4] 1 after the fight;
 #define LAIR_EXIT_WAIT 30           // (the room's objects made by then: KatAM makes those on screen as the room comes up);
 #define LAIR_EXIT_OPEN 0xFF
 #define FAR_VIEW_FIRST 96           // (the far view's colors: KatAM's BG palettes 6-13, KatAMExpansionSqueakRooms.cs's SqueakBackground);

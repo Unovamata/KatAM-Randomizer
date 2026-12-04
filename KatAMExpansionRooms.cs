@@ -3455,6 +3455,29 @@
             return template;
         }
 
+        /* TemplateView; An object template's bytes (ObjectTemplate(): KatAM's struct ObjectTemplate, 36 bytes, data.h) read and written by
+         * name: unk2 and its number (unk3: what's taken, the order), its spot (x, y), type, subtype1 (the behavior), subtype2, unk11 (a
+         * boss's shard + 1), unk12's low byte (a Squeak character's variant), unk22's flags, and its box (unk1A, unk1C from its spot,
+         * unk1E, unk20 its size: an arena's, a fight's screen); the bytes stay the template, written to the ROM as they are; */
+        readonly struct TemplateView {
+            public readonly byte[] Bytes;
+            public TemplateView(byte[] bytes) => Bytes = bytes;
+            public byte Unk2 { get => Bytes[2]; set => Bytes[2] = value; }
+            public byte Number { get => Bytes[3]; set => Bytes[3] = value; }
+            public int X => ReadShort(Bytes, 6);
+            public int Y => ReadShort(Bytes, 8);
+            public byte Type { get => Bytes[12]; set => Bytes[12] = value; }
+            public byte Behavior { get => Bytes[14]; set => Bytes[14] = value; }
+            public byte Subtype2 { get => Bytes[0x10]; set => Bytes[0x10] = value; }
+            public byte Shard { get => Bytes[0x11]; set => Bytes[0x11] = value; }
+            public byte Variant { get => Bytes[0x12]; set => Bytes[0x12] = value; }
+            public byte Flags { get => Bytes[0x22]; set => Bytes[0x22] = value; }
+            // (its box in pixels: its left and top (its spot plus unk1A, unk1C), its width and height);
+            public (int left, int top, int width, int height) Box =>
+                (X + (short)ReadShort(Bytes, 0x1A), Y + (short)ReadShort(Bytes, 0x1C), ReadShort(Bytes, 0x1E), ReadShort(Bytes, 0x20));
+            public void SetBox(int left, int top, int width, int height) => WriteShorts(Bytes, 0x1A, left - X, top - Y, width, height);
+        }
+
         // NineROMEntry(); A 9ROM entry: kind 2 (a door), size 8, the room and landing cell + 1 it leads to;
         // ChestEntry(); A 9ROM chest entry: kind 1, size 8, the chest's spot (its template's x, y);
         static byte[] ChestEntry(int x, int y) => new byte[] { 1, 8, 0xFF, 0xFF, (byte)x, (byte)(x >> 8), (byte)y, (byte)(y >> 8) };

@@ -62,6 +62,35 @@ namespace KatAMRandomizer {
             return rooms;
         }
 
+        /* SqueakWord; A cell's collision word as Squeak Squad keeps it (see the notes' collision word), read once: its kind (bits 14-15:
+         * air, solid, thin, slope), its flags (bits 8-13: 0x100 a ladder, 0x200 and 0x300 thin floors; on the blocks grid 0x400 a walk-once
+         * block's hidden cell, 0x800 what Fire burns, 0x1000 a bomb chain's), its id (bits 16-23), its family (the top byte: 0x28 ice,
+         * 0x38 ropes, chains and what Fire burns, 0x39 stakes), its block (bits 24-26: 1 and 2 metal blocks, 3 walk-once, 4 and 5 star
+         * blocks), Animal's dirt (bits 27-29) and its liquid (bits 30-31: 1 water, 2 lava); */
+        internal readonly struct SqueakWord {
+            public const int AirKind = 0, SolidKind = 1, ThinKind = 2, SlopeKind = 3;
+            public const int IceFamily = 0x28, RopeFamily = 0x38, StakeFamily = 0x39;
+            public readonly uint Word;
+            public SqueakWord(uint word) => Word = word;
+            public int Kind => (int)(Word >> 14 & 3);
+            public bool Air => Kind == AirKind;
+            public bool Solid => Kind == SolidKind;
+            public bool Thin => Kind == ThinKind;
+            public int Flags => (int)(Word >> 8 & 0x3F) << 8;
+            public int Id => (int)(Word >> 16 & 0xFF);
+            public int Family => (int)(Word >> 24);
+            public int Block => (int)(Word >> 24 & 7);
+            public int Dirt => (int)(Word >> 27 & 7);
+            public int Liquid => (int)(Word >> 30);
+            public bool Water => Liquid == 1;
+            public int Shape => (int)(Word & 0xFF);
+            public bool Empty => Word == 0;
+            public bool Hidden => (Word & 0x400) != 0;
+            public bool Chained => (Word & 0x1000) != 0;
+            // (Fire burns it on the DS: flagged 0x800 in family 0x38);
+            public bool Burnable => (Word & 0x800) != 0 && Family == RopeFamily;
+        }
+
         /* SqueakMap; A room's map: its 13 sections (offsets at +0x0C): 0 its width and height in 16-pixel blocks, 1 and 2 the block
          * tables (u16 count, then 4 tilemap entries a block), 3 the front layer's grid (table 1, the front tileset), 4 the main
          * terrain's (table 2, the main tileset), 5 the third layer's (table 2: the look a cell takes once cleared, never drawn
@@ -70,8 +99,6 @@ namespace KatAMRandomizer {
         internal sealed class SqueakMap {
             public readonly byte[] Data;
             public readonly int Width, Height;
-            // (where its enemies that give Fire stand, cells: SqueakFireSources(), for SqueakFireOnly(); null not looked at);
-            public List<(int x, int y)> FireSources;
             readonly int[] sections = new int[13];
 
             public SqueakMap(byte[] data) {
@@ -87,6 +114,9 @@ namespace KatAMRandomizer {
             public int Entry(int table, int block, int quarter) => ReadShort(Data, sections[table] + 2 + block * 8 + quarter * 2);
             // A cell's collision word in a grid (6, 7, 8);
             public uint Collision(int grid, int x, int y) => (uint)ReadInt(Data, sections[grid] + (y * Width + x) * 4);
+            // Front(), Main(); A cell's collision word read (SqueakWord): the blocks grid's (6) and the main terrain's (7);
+            public SqueakWord Front(int x, int y) => new SqueakWord(Collision(6, x, y));
+            public SqueakWord Main(int x, int y) => new SqueakWord(Collision(7, x, y));
 
             /* Doors(); Its doors (section 11: u16 count, 10 bytes a door): its number (the collision's 0x80 + n marks its cell), flags
              * (0x10 a way on, 0x90 back, 0x23 the stage's goal, 4 a hidden way: the DS draws no door there), kind (6 where Kirby
@@ -310,8 +340,8 @@ namespace KatAMRandomizer {
          * rest of the grid doesn't use (the floor's are) are left empty, as the DS's grid is empty where it shows nothing. The owner:
          * "the stage doesn't scroll": its floor made to repeat (below); */
         const int SqueakShellColumns = 16, SqueakShellRows = 13, SqueakShellPeriod = 4;
-        static SqueakMap SqueakNoShell(SqueakRoomFiles f, SqueakMap map) {
-            if ((f.Area, f.Stage, f.Index) != (4, 7, 2)) return map;
+        static readonly (int area, int stage, int index) SqueakShellRoom = (4, 7, 2);
+        static SqueakMap SqueakNoShell(SqueakMap map) {
             HashSet<int> elsewhere = new HashSet<int>();
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
@@ -329,6 +359,22 @@ namespace KatAMRandomizer {
                         WriteShort(data, map.Section(4) + (y * map.Width + x) * 2, ReadShort(data, map.Section(4) + (y * map.Width + SqueakShellColumns + x % SqueakShellPeriod) * 2));
             return new SqueakMap(data);
         }
+
+        /* SqueakDrawn(); A room's map as its tiles are drawn (the tiles' jobs and its writer alike): a nest, the DS's own, on each of its DS
+         * doors into a Squeak Lair, and no black doorway in a lair (SqueakNests()); no goal door's wide doorway (SqueakGoalDoorways());
+         * Yadgaine's room without its shell (SqueakNoShell()); */
+        static SqueakMap SqueakDrawn(SqueakRoom room, int number, IReadOnlyList<SqueakLairPlan> lairs) {
+            SqueakRoomFiles f = room.Files;
+            SqueakMap drawn = SqueakGoalDoorways(SqueakNests(room.Map, lairs.Where(l => l.FromRoom == number).Select(l => (l.FromX, l.FromY)),
+                                                             lairs.Any(l => l.Room == number)));
+            return (f.Area, f.Stage, f.Index) == SqueakShellRoom ? SqueakNoShell(drawn) : drawn;
+        }
+
+        /* SqueakRoomForeground(); A room's foreground (ConvertSqueakForeground()) from its drawn map: its blocks' and ropes' cells drawn bare,
+         * its signs left out, its chains and burnt cells cleared, its chains emptied, its tunnels' looks; */
+        static SqueakForeground SqueakRoomForeground(SqueakRoom room, SqueakMap drawn, SqueakTileset front, SqueakTileset main) =>
+            ConvertSqueakForeground(drawn, front, main, ForegroundTiles, room.Cells.Blocks.Concat(room.Ropes).ToList(), SqueakSigns(room.Map),
+                                    room.Cells.Chains.Union(room.Cells.Burnt).ToHashSet(), room.Cells.Chains, SqueakTunnelLooksOf(room.Map, room.Tunnels));
 
         /* SqueakGoalDoorways(); The DS's goal doors' wide black doorways taken out of a room's tiles (the owner: "I think we can drop the
          * wide black doors and replace them with regular mirrors since these look very odd in-game"): a doorway is 2 by 2 blocks, two
@@ -376,7 +422,7 @@ namespace KatAMRandomizer {
             HashSet<(int x, int y)> cells = new HashSet<(int, int)>(), signs = new HashSet<(int, int)>(), seen = new HashSet<(int, int)>();
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
-                    if (map.Block(3, x, y) != 0 && map.Collision(6, x, y) == 0) cells.Add((x, y));
+                    if (map.Block(3, x, y) != 0 && map.Front(x, y).Empty) cells.Add((x, y));
             foreach ((int x, int y) start in cells) {
                 if (!seen.Add(start)) continue;
                 List<(int x, int y)> part = new List<(int, int)>();
@@ -1163,8 +1209,8 @@ namespace KatAMRandomizer {
         static List<(int x, int y)> SqueakRopeCells(SqueakMap map) {
             List<(int x, int y)> cells = new List<(int, int)>();
             List<SqueakGimmick> gimmicks = map.Gimmicks();
-            bool Rope(int x, int y) => x >= 0 && y >= 0 && x < map.Width && y < map.Height && map.Collision(6, x, y) >> 24 == 0x38
-                                       && (map.Collision(6, x, y) >> 16 & 0xC0) == 0x40;
+            bool Rope(int x, int y) => x >= 0 && y >= 0 && x < map.Width && y < map.Height && map.Front(x, y).Family == SqueakWord.RopeFamily
+                                       && (map.Front(x, y).Id & 0xC0) == 0x40;
             for (int gi = 0; gi < gimmicks.Count && gi < SqueakMailGimmicks; gi++) {
                 SqueakGimmick g = gimmicks[gi];
                 if (g.Type != SqueakRopeGimmick || g.Parameters == null || g.Parameters.Length < 2) continue;
@@ -1177,6 +1223,40 @@ namespace KatAMRandomizer {
             return cells;
         }
 
+        /* SqueakRoom; A Squeak Squad room as its builders read it (the levels' planner, the jobs converting its tiles, its writer, the
+         * ability room), its facts decided once, as it's loaded: its map, the cells of its enemies and items that give Fire
+         * (SqueakFireSources()), its collision (SqueakRoomCollision(), which needs them: the planner and the writer read the same cells
+         * only Fire burns), Animal's dig cells, its ropes' cells and its tunnels. Its writer changes copies of the collision and of what
+         * the blocks leave (its doors), never these; */
+        internal sealed class SqueakRoom {
+            public readonly SqueakRoomFiles Files;
+            public readonly SqueakMap Map;
+            public readonly IReadOnlyList<(int x, int y)> FireSources;
+            public readonly SqueakCells Cells;
+            public readonly List<(int x, int y)> Digs, Ropes;
+            public readonly List<SqueakTunnel> Tunnels;
+
+            SqueakRoom(byte[] squeak, SqueakRoomFiles f) {
+                Files = f;
+                Map = new SqueakMap(SqueakUnpack(SqueakFileAnyCase(squeak, f.Map)));
+                FireSources = SqueakFireSources(squeak, f, Map);
+                Cells = SqueakRoomCollision(Map, FireSources);
+                Digs = SqueakDigCells(Map, Cells.Collision);
+                Ropes = SqueakRopeCells(Map);
+                Tunnels = SqueakTunnels(Map, Digs, SqueakCloudCells(squeak, f, Map, Cells.Collision));
+            }
+            public static SqueakRoom Load(byte[] squeak, SqueakRoomFiles f) => new SqueakRoom(squeak, f);
+        }
+
+        /* SqueakCells; A room's collision as SqueakRoomCollision() decides it: KatAM's collision a cell, its blocks with records (each's
+         * value and what it leaves), its bomb chains' cells and the cells drawn with the third layer once broken (`Burnt`); `FireOnly`,
+         * its cells only Fire burns (SqueakFireOnly()), and `FireNeeded`, whether one of the DS's doors needs them gone: fire-only all the
+         * same, Fire being in the room, the levels' planner reads them broken on the way (SqueakPlanCollision()) and the room keeps its
+         * enemies that give Fire (SqueakObjects()); */
+        internal sealed record SqueakCells(byte[] Collision, List<(int x, int y)> Blocks, List<byte> Leaves, List<byte> Values,
+                                           HashSet<(int x, int y)> Chains, HashSet<(int x, int y)> Burnt,
+                                           HashSet<(int x, int y)> FireOnly, bool FireNeeded);
+
         /* SqueakRoomCollision(); A room's KatAM collision, its breakable blocks (star blocks, and the bricks and metal blocks: KatAM's metal
          * blocks, see SqueakTurnCannon), each one's value and what it leaves (the main grid's cell, the DS's once the block's is cleared,
          * unless that's a block too: then air, water in water), and the cells of its bomb chains (`chains`, drawn empty once broken).
@@ -1186,8 +1266,9 @@ namespace KatAMRandomizer {
          * the blocks it sets off 0xF2 (the cells whose main terrain isn't air: the DS draws them on the main layer, its 0x262 in 1-1-4)
          * and KatAM's invisible links 0xF3 (its air cells: the chain goes on through them, as NiDL's); all leave air, water in water, as
          * the DS clears both grids (the third layer's grass stays). Flagged cells with neither stay as they are (a Bomb's blast's
-         * secrets: 2-4-1's floor over its hidden way); */
-        static (byte[] collision, List<(int x, int y)> blocks, List<byte> leaves, List<byte> values, HashSet<(int x, int y)> chains, HashSet<(int x, int y)> burnt) SqueakRoomCollision(SqueakMap map) {
+         * secrets: 2-4-1's floor over its hidden way). `fireSources`: the cells of its enemies and items that give Fire (SqueakFireSources()),
+         * for its cells only Fire burns (SqueakFireOnly()); */
+        static SqueakCells SqueakRoomCollision(SqueakMap map, IReadOnlyCollection<(int x, int y)> fireSources) {
             int width = map.Width, height = map.Height;
             byte[] collision = new byte[width * height];
             List<(int x, int y)> blocks = new List<(int, int)>();
@@ -1198,9 +1279,9 @@ namespace KatAMRandomizer {
             /* (the cells fire burns, flagged 0x800, with their candles, aren't bomb chains: 4-2-3's burnable log bridges between its towers'
              * sealed parts and the wall walling its start in, Fire's on the DS; as bomb blocks they opened the towers to the levels' planner,
              * whose route then ran through parts Kirby couldn't reach: they're star blocks, below); */
-            bool Flagged(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height && (map.Collision(6, cx, cy) & 0x1000) != 0;
-            bool Stake(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height && map.Collision(6, cx, cy) >> 24 == 0x39
-                                          && (map.Collision(6, cx, cy) & 0xC000) == 0x4000;
+            bool Flagged(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height && map.Front(cx, cy).Chained;
+            bool Stake(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height && map.Front(cx, cy).Family == SqueakWord.StakeFamily
+                                          && map.Front(cx, cy).Solid;
             // (the block groups a switch, a trigger area or a relay sends a message: chains too, broken by the room's gimmick task,
             // squeak/gimmicks.c, see SqueakSwitchTargets());
             List<SqueakGimmick> gimmicks = map.Gimmicks();
@@ -1219,7 +1300,7 @@ namespace KatAMRandomizer {
                      * break, 4-3-2's wall a boulder rolls into, 4-6-7's floors over its shaft, 8-1-10's, 8-2-4's: star blocks below, Kirby
                      * breaks them himself (the owner: every room reached); the treasure rooms' boards of 2 over their doors, the
                      * Squeaks', stay); */
-                    if (!chain.Any(c => (map.Collision(6, c.x, c.y) & 0xC000) != 0 || switched.Contains(c))) {
+                    if (!chain.Any(c => !map.Front(c.x, c.y).Air || switched.Contains(c))) {
                         /* (one row of them across a shaft, open above and below, a floor the DS breaks from above (4-6-7's, its boulders):
                          * KatAM's thin floor, Kirby going up through it, down with Down and B; as star blocks, Kirby coming in from below
                          * couldn't break them over his head (the owner: "Room 0x4E4 [...] this room is a softlock since I cannot go up"); */
@@ -1236,21 +1317,21 @@ namespace KatAMRandomizer {
                     chains.UnionWith(chain);
                     chainList.Add(chain);
                 }
-            HashSet<(int x, int y)> fireOnly = SqueakFireOnly(map, loose, chains);
+            (HashSet<(int x, int y)> fireOnly, bool fireNeeded) = SqueakFireOnly(map, loose, chains, fireSources);
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++) {
-                    uint word = SqueakCellWord(map, x, y);
+                    SqueakWord word = SqueakCellWord(map, x, y);
                     byte value = collision[y * width + x] = SqueakCollision(word);
                     if (looseFloors.Contains((x, y))) {
                         collision[y * width + x] = KatAMThin;
                         continue;
                     }
                     if (chains.Contains((x, y))) {
-                        uint front = map.Collision(6, x, y), terrain = map.Collision(7, x, y);
-                        value = collision[y * width + x] = (front & 0xC000) != 0 ? (byte)0xF1 : (terrain & 0xC000) != 0 ? (byte)0xF2 : (byte)0xF3;
+                        SqueakWord front = map.Front(x, y), terrain = map.Main(x, y);
+                        value = collision[y * width + x] = !front.Air ? (byte)0xF1 : !terrain.Air ? (byte)0xF2 : (byte)0xF3;
                         blocks.Add((x, y));
                         blockValues.Add(value);
-                        leaves.Add((terrain & 0xC000) == 0 && terrain >> 30 == 1 ? KatAMWater : KatAMAir);
+                        leaves.Add(terrain.Air && terrain.Water ? KatAMWater : KatAMAir);
                         continue;
                     }
                     /* (what Fire burns or melts on the DS, KatAM's star blocks: a solid cell its blocks grid flags 0x800 under top byte 0x38,
@@ -1262,11 +1343,11 @@ namespace KatAMRandomizer {
                      * the owner, "platforms are not pass through. They are inhalable. Boulders pass through the platforms": as star blocks
                      * they were solid and inhalable, and the boulders went through them), each with a block record a boulder applies,
                      * as the DS's break them as they fall on them (squeak/gimmicks.c's BoulderBreakUnder()): its look gone, air left); */
-                    uint frontWord = map.Collision(6, x, y), mainWord = map.Collision(7, x, y);
+                    SqueakWord frontWord = map.Front(x, y), mainWord = map.Main(x, y);
                     // (and the open cell over one, of its group, where the main grid draws the ledge's top: it goes with it);
-                    bool ledge = loose.Contains((x, y)) && (mainWord & 0xC000) == 0x8000 && SqueakThinFloor(value);
+                    bool ledge = loose.Contains((x, y)) && mainWord.Thin && SqueakThinFloor(value);
                     bool ledgeTop = loose.Contains((x, y)) && value == KatAMAir && map.Block(4, x, y) != 0 && loose.Contains((x, y + 1))
-                                    && (map.Collision(7, x, y + 1) & 0xC000) == 0x8000;
+                                    && map.Main(x, y + 1).Thin;
                     if (ledge || ledgeTop) {
                         blocks.Add((x, y));
                         blockValues.Add(value);
@@ -1274,13 +1355,13 @@ namespace KatAMRandomizer {
                         burnt.Add((x, y));
                         continue;
                     }
-                    bool burns = ((frontWord & 0x800) != 0 && frontWord >> 24 == 0x38 || loose.Contains((x, y))) && value != KatAMAir;
+                    bool burns = (frontWord.Burnable || loose.Contains((x, y))) && value != KatAMAir;
                     /* (only Fire burns them where no DS door needs them gone (SqueakFireOnly()): the DS's own cell, solid or a thin floor (4-1-1's
                      * leafy walls and log bridge: the owner, "Room 0x4AC gimmick is not implemented and it has incorrect collisions, and
                      * platforms are destructible"), with a block record squeak/gimmicks.c's Burns() applies when a Kirby's fire touches
                      * it; and never in a room's last rows, the ground under it: burnt, Kirby fell out of the room); */
                     if (burns && !loose.Contains((x, y)) && y >= height - SqueakFireGround) {
-                        collision[y * width + x] = value is KatAMStarBlock or KatAMMetalBlock ? KatAMSolid : value;
+                        collision[y * width + x] = SqueakHeldSolid(value);
                         continue;
                     }
                     /* (burnt, a cell leaves the main grid's collision where the DS shows its third layer in its place, else air: 2-6-1's
@@ -1289,7 +1370,7 @@ namespace KatAMRandomizer {
                      * to case basis"); */
                     byte burntLeaves = map.Block(5, x, y) != 0 && SqueakCollision(mainWord) is byte under0 and not (KatAMStarBlock or KatAMMetalBlock) ? under0 : KatAMAir;
                     if (burns && fireOnly.Contains((x, y))) {
-                        byte kept = value is KatAMStarBlock or KatAMMetalBlock ? KatAMSolid : value;
+                        byte kept = SqueakHeldSolid(value);
                         collision[y * width + x] = kept;
                         blocks.Add((x, y));
                         blockValues.Add(kept);
@@ -1304,8 +1385,7 @@ namespace KatAMRandomizer {
                         collision[y * width + x] = KatAMSolid;
                         blocks.Add((x, y));
                         blockValues.Add(KatAMSolid);
-                        byte thawed = SqueakCollision(mainWord);
-                        leaves.Add(thawed is KatAMStarBlock or KatAMMetalBlock or KatAMSolid ? KatAMAir : thawed);
+                        leaves.Add(SqueakLeftOpen(SqueakCollision(mainWord)));
                         continue;
                     }
                     /* (the blocks grid's block 3 over a solid main cell: the walk-once blocks, SqueakCrumbles(); solid, with a block
@@ -1323,18 +1403,18 @@ namespace KatAMRandomizer {
                         blocks.Add((x, y));
                         blockValues.Add(held);
                         byte under = melts && !hidden ? SqueakCollision(mainWord) : hidden && SqueakCrumbleInWater(map, x, y) ? KatAMWater : burns ? burntLeaves : KatAMAir;
-                        leaves.Add(under is KatAMStarBlock or KatAMMetalBlock or KatAMSolid ? KatAMAir : under);
+                        leaves.Add(SqueakLeftOpen(under));
                         if (burns || hidden) burnt.Add((x, y));
                         continue;
                     }
                     // (the blocks grid's bricks, its solid cells of family 0x00: KatAM's metal blocks, see SqueakTurnCannon);
-                    if ((map.Collision(6, x, y) & 0xC000) == 0x4000 && map.Collision(6, x, y) >> 24 == 0 && value == KatAMSolid)
+                    if (frontWord.Solid && frontWord.Family == 0 && value == KatAMSolid)
                         value = collision[y * width + x] = KatAMMetalBlock;
                     if (value is not (KatAMStarBlock or KatAMMetalBlock)) continue;
                     blocks.Add((x, y));
                     blockValues.Add(value);
-                    byte left = (map.Collision(6, x, y) & 0xC000) != 0 ? SqueakCollision(map.Collision(7, x, y)) : KatAMStarBlock;
-                    leaves.Add(left is not (KatAMStarBlock or KatAMMetalBlock) ? left : word >> 30 == 1 ? KatAMWater : KatAMAir);
+                    byte left = !frontWord.Air ? SqueakCollision(mainWord) : KatAMStarBlock;
+                    leaves.Add(left is not (KatAMStarBlock or KatAMMetalBlock) ? left : word.Water ? KatAMWater : KatAMAir);
                 }
             /* (the big star blocks, the blocks grid's block 5: 2 by 2 cells, its front blocks 0x2E0, 0x2E1 over 0x300, 0x301, side by side in
              * rows of up to 5 (2-6-4's, 8-1-11's); each KatAM's star block, a hit on one cell broke that cell alone, its 3 others' look
@@ -1343,8 +1423,8 @@ namespace KatAMRandomizer {
              * its front layer, not as a chain's: not in `chains`); */
             for (int b = 0; b < blocks.Count; b++) {
                 (int x, int y) = blocks[b];
-                uint front = map.Collision(6, x, y);
-                if (blockValues[b] == KatAMStarBlock && (front & 0xC000) == 0x4000 && (front >> 24 & 7) == 5)
+                SqueakWord front = map.Front(x, y);
+                if (blockValues[b] == KatAMStarBlock && front.Solid && front.Block == 5)
                     collision[y * width + x] = blockValues[b] = SqueakBigStarBlock;
             }
             /* (a chain whose bomb blocks Kirby can't reach from outside it, the open cells beside them a closed pocket of at most 200
@@ -1375,16 +1455,16 @@ namespace KatAMRandomizer {
                 bool Water(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height && collision[cy * width + cx] is >= 0x34 and <= 0x48;
                 if (leaves[b] == KatAMAir && (Water(x - 1, y) || Water(x + 1, y) || Water(x, y - 1) || Water(x, y + 1))) leaves[b] = KatAMWater;
             }
-            return (collision, blocks, leaves, blockValues, chains, burnt);
+            return new SqueakCells(collision, blocks, leaves, blockValues, chains, burnt, fireOnly, fireNeeded);
         }
 
         /* SqueakCellWord(); A cell's collision as Squeak Squad reads it (0x0220FDEC, its low half: kind, flags, shape): the blocks' grid
          * (section 6, the room's +0x38: its star blocks, zappers, Secret Sea's clouds and much of the terrain) where its kind isn't air,
          * else the main terrain's (section 7, +0x3C), and an empty main cell the blocks grid's (its water); a door behind a star block
          * (the main grid's id 0x81 on air) opens when the block is broken, as on the DS; */
-        static uint SqueakCellWord(SqueakMap map, int x, int y) {
-            uint main = map.Collision(7, x, y), front = map.Collision(6, x, y);
-            return (front & 0xC000) != 0 || main == 0 ? front : main;
+        static SqueakWord SqueakCellWord(SqueakMap map, int x, int y) {
+            SqueakWord main = map.Main(x, y), front = map.Front(x, y);
+            return !front.Air || main.Empty ? front : main;
         }
 
         /* SqueakDigCells(); The cells Animal Kirby digs through (the DS's 0x02216528, its stage's +0x9C: a blocks grid's cell, section 6, of
@@ -1397,8 +1477,8 @@ namespace KatAMRandomizer {
             List<(int x, int y)> cells = new List<(int, int)>();
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++) {
-                    uint word = map.Collision(6, x, y);
-                    if ((word & 0xC000) == 0x4000 && (word >> 27 & 7) is >= 1 and <= 3 && collision[y * map.Width + x] == KatAMSolid) cells.Add((x, y));
+                    SqueakWord word = map.Front(x, y);
+                    if (word.Solid && word.Dirt is >= 1 and <= 3 && collision[y * map.Width + x] == KatAMSolid) cells.Add((x, y));
                 }
             return cells;
         }
@@ -1460,8 +1540,8 @@ namespace KatAMRandomizer {
                 return cells;
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++) {
-                    uint word = map.Collision(6, x, y);
-                    if ((word & 0xC000) == 0x4000 && (word >> 27 & 7) == 4 && map.Block(3, x, y) is >= SqueakCloudFirst and < SqueakCloudFirst + SqueakTunnelLooks
+                    SqueakWord word = map.Front(x, y);
+                    if (word.Solid && word.Dirt == 4 && map.Block(3, x, y) is >= SqueakCloudFirst and < SqueakCloudFirst + SqueakTunnelLooks
                         && collision[y * map.Width + x] == KatAMSolid)
                         cells.Add((x, y));
                 }
@@ -1477,9 +1557,9 @@ namespace KatAMRandomizer {
             bool any = false;
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++) {
-                    uint word = SqueakCellWord(map, x, y);
-                    int kind = (int)(word >> 14 & 3), id = (int)(word >> 16 & 0xFF), block = (int)(word >> 24 & 7);
-                    if (kind != 0 || block != 0 || id < 0x10 || id > 0x3C || (id & 3) != 0) continue;
+                    SqueakWord word = SqueakCellWord(map, x, y);
+                    int id = word.Id;
+                    if (!word.Air || word.Block != 0 || id < 0x10 || id > 0x3C || (id & 3) != 0) continue;
                     int index = (id - 0x10) / 4;
                     grid[y * map.Width + x] = (byte)(0x80 | (index & 3) << 2 | index >> 2);
                     any = true;
@@ -1491,10 +1571,9 @@ namespace KatAMRandomizer {
          * castle walkway, 2-6-7's leafy bridge, 28 rooms); SqueakCrumbleChain(), one or a hidden cell under it (flagged 0x400 on air in the
          * blocks grid, over solid ground) that goes after it: checked in the DS emulator, 3-6-2's: Kirby standing on it, it breaks, then
          * the cell under it; */
-        static bool SqueakCrumble(SqueakMap map, int x, int y) => y >= 0 && (map.Collision(6, x, y) & 0xC000) == 0 && (map.Collision(6, x, y) >> 24 & 7) == 3
-                                                                  && (map.Collision(7, x, y) & 0xC000) == 0x4000;
-        static bool SqueakCrumbleHidden(SqueakMap map, int x, int y) => y >= 0 && (map.Collision(6, x, y) & 0x400) != 0 && (map.Collision(6, x, y) & 0xC000) == 0
-                                                                        && (map.Collision(6, x, y) >> 24 & 7) != 3 && (map.Collision(7, x, y) & 0xC000) == 0x4000;
+        static bool SqueakCrumble(SqueakMap map, int x, int y) => y >= 0 && map.Front(x, y).Air && map.Front(x, y).Block == 3 && map.Main(x, y).Solid;
+        static bool SqueakCrumbleHidden(SqueakMap map, int x, int y) => y >= 0 && map.Front(x, y).Hidden && map.Front(x, y).Air && map.Front(x, y).Block != 3
+                                                                        && map.Main(x, y).Solid;
         static bool SqueakCrumbleChain(SqueakMap map, int x, int y) {
             if (SqueakCrumble(map, x, y)) return true;
             for (int up = y; SqueakCrumbleHidden(map, x, up); up--)
@@ -1504,7 +1583,7 @@ namespace KatAMRandomizer {
 
         // SqueakCrumbleInWater(); A walk-once block's column (it and its hidden cells) with water over its top and under its bottom;
         static bool SqueakCrumbleInWater(SqueakMap map, int x, int y) {
-            bool Water(int cy) => cy >= 0 && cy < map.Height && (map.Collision(7, x, cy) & 0xC000) == 0 && map.Collision(7, x, cy) >> 30 == 1;
+            bool Water(int cy) => cy >= 0 && cy < map.Height && map.Main(x, cy).Air && map.Main(x, cy).Water;
             int top = y, bottom = y;
             while (top > 0 && !SqueakCrumble(map, x, top)) top--;
             while (SqueakCrumbleHidden(map, x, bottom + 1)) bottom++;
@@ -1513,12 +1592,16 @@ namespace KatAMRandomizer {
 
         /* SqueakPlanCollision(); A room's collision as the levels' planner reads it (KatAMExpansionSqueakLevels.cs: its routes, its ways
          * out): the walk-once blocks and the hidden cells under them star blocks, broken on the way, as they were before they became solid
-         * cells with records (squeak/gimmicks.c's Crumbles() breaks them under Kirby; no attack does); */
-        static byte[] SqueakPlanCollision(SqueakMap map) {
-            byte[] collision = SqueakRoomCollision(map).collision;
+         * cells with records (squeak/gimmicks.c's Crumbles() breaks them under Kirby; no attack does); and the cells only Fire burns that
+         * one of its doors needs gone (SqueakCells.FireNeeded) star blocks too, broken with the Fire the room keeps; */
+        static byte[] SqueakPlanCollision(SqueakRoom room) {
+            SqueakMap map = room.Map;
+            byte[] collision = (byte[])room.Cells.Collision.Clone();
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                     if (collision[y * map.Width + x] == KatAMSolid && SqueakCrumbleChain(map, x, y)) collision[y * map.Width + x] = KatAMStarBlock;
+            if (room.Cells.FireNeeded)
+                foreach ((int x, int y) in room.Cells.FireOnly) collision[y * map.Width + x] = KatAMStarBlock;
             return collision;
         }
 
@@ -1545,8 +1628,8 @@ namespace KatAMRandomizer {
         /* SqueakIce(); The blocks grid's ice (top byte 0x28) drawn with its tile 0x220 or 0x221 on a main cell that isn't solid: the frozen
          * blocks Fire melts on the DS, and its cannons' shots break (6-2-3's over its fuse cannon, 6-1-4's over its door); */
         static bool SqueakIce(SqueakMap map, int x, int y) {
-            uint front = map.Collision(6, x, y);
-            return (front & 0xC000) == 0x4000 && front >> 24 == 0x28 && map.Block(3, x, y) is 0x220 or 0x221 && (map.Collision(7, x, y) & 0xC000) != 0x4000;
+            SqueakWord front = map.Front(x, y);
+            return front.Solid && front.Family == SqueakWord.IceFamily && map.Block(3, x, y) is 0x220 or 0x221 && !map.Main(x, y).Solid;
         }
 
         /* SqueakFireOnly(); The cells only Fire burns in a room (the blocks grid's 0x800 under top byte 0x38, not a bomb chain's nor a
@@ -1555,65 +1638,65 @@ namespace KatAMRandomizer {
          * room (its solid cells and fuses closed, its other blocks broken), gets between the same of its doors and arrivals with them
          * solid as with them gone; else none (KatAM's star blocks then, any attack breaking them: the owner, every room reached); */
         const int SqueakFireGround = 4;
-        static HashSet<(int x, int y)> SqueakFireOnly(SqueakMap map, IReadOnlySet<(int x, int y)> loose, IReadOnlySet<(int x, int y)> chains) {
+        static (HashSet<(int x, int y)> cells, bool needed) SqueakFireOnly(SqueakMap map, IReadOnlySet<(int x, int y)> loose, IReadOnlySet<(int x, int y)> chains,
+                                                                           IReadOnlyCollection<(int x, int y)> fireSources) {
             int width = map.Width, height = map.Height;
             HashSet<(int x, int y)> burns = new HashSet<(int x, int y)>();
             for (int y = 0; y < height - SqueakFireGround; y++)
                 for (int x = 0; x < width; x++) {
-                    uint front = map.Collision(6, x, y);
-                    if ((front & 0x800) != 0 && front >> 24 == 0x38 && !loose.Contains((x, y)) && !chains.Contains((x, y))
+                    if (map.Front(x, y).Burnable && !loose.Contains((x, y)) && !chains.Contains((x, y))
                         && SqueakCollision(SqueakCellWord(map, x, y)) != KatAMAir || SqueakIce(map, x, y) && !chains.Contains((x, y))) burns.Add((x, y));
                 }
-            if (burns.Count == 0) return burns;
+            if (burns.Count == 0) return (burns, false);
             List<(int x, int y)> doors = map.Doors().Where(d => d.X < width && d.Y < height).Select(d => (d.X, d.Y)).Distinct().ToList();
+            // (the fuses' cells, KatAM's 0x22-0x27, closed as the solid ones);
+            bool Closed(int x, int y) => SqueakCollision(SqueakCellWord(map, x, y)) is KatAMSolid or (>= KatAMFuseFirst and <= KatAMFuseLast);
             int Components(bool fireOnly) {
                 int[] label = Enumerable.Repeat(-1, width * height).ToArray();
-                bool Open(int x, int y) {
-                    if (burns.Contains((x, y))) return !fireOnly;
-                    byte v = SqueakCollision(SqueakCellWord(map, x, y));
-                    return v != KatAMSolid && v is not (>= 0x22 and <= 0x27);
-                }
                 HashSet<int> seen = new HashSet<int>();
                 int next = 0;
                 foreach ((int x, int y) in doors) {
                     if (label[y * width + x] < 0) {
-                        Queue<(int x, int y)> open = new Queue<(int x, int y)>();
-                        label[y * width + x] = next;
-                        open.Enqueue((x, y));
-                        while (open.Count > 0) {
-                            (int cx, int cy) = open.Dequeue();
-                            foreach ((int nx, int ny) in new[] { (cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1) })
-                                if (nx >= 0 && ny >= 0 && nx < width && ny < height && label[ny * width + nx] < 0 && Open(nx, ny)) {
-                                    label[ny * width + nx] = next;
-                                    open.Enqueue((nx, ny));
-                                }
-                        }
+                        int[] steps = SqueakFlood(width, height, new[] { (x, y) },
+                                                  (cx, cy) => label[cy * width + cx] < 0 && (burns.Contains((cx, cy)) ? !fireOnly : !Closed(cx, cy)));
+                        for (int c = 0; c < steps.Length; c++) if (steps[c] >= 0) label[c] = next;
                         next++;
                     }
                     seen.Add(label[y * width + x]);
                 }
                 return seen.Count;
             }
-            if (Components(true) == Components(false)) return burns;
-            /* (or Fire's in the room, as the DS's: one of its enemies that give it (map.FireSources) reached from one of its doors without
+            if (Components(true) == Components(false)) return (burns, false);
+            /* (or Fire's in the room, as the DS's: one of its enemies that give it (`fireSources`) reached from one of its doors without
              * them, 6-2-5's Hot Head before its ice (room 0x533; the owner, "Room 0x533 fire gimmick is STILL not implemented as I requested.
              * I can destroy these blocks when I really shouldn't be able to destroy the blocks under this gimmick"). Every door's side
              * keeps its door: none is a trap; */
-            if (map.FireSources is { Count: > 0 } sources) {
-                bool Solid(int x, int y) => burns.Contains((x, y)) || SqueakCollision(SqueakCellWord(map, x, y)) is KatAMSolid or (>= 0x22 and <= 0x27);
-                HashSet<(int x, int y)> reached = new HashSet<(int x, int y)>(doors);
-                Queue<(int x, int y)> open = new Queue<(int x, int y)>(doors);
-                while (open.Count > 0) {
-                    (int cx, int cy) = open.Dequeue();
-                    foreach ((int nx, int ny) in new[] { (cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1) })
-                        if (nx >= 0 && ny >= 0 && nx < width && ny < height && !reached.Contains((nx, ny)) && !Solid(nx, ny)) {
-                            reached.Add((nx, ny));
-                            open.Enqueue((nx, ny));
-                        }
-                }
-                if (sources.Any(reached.Contains)) return burns;
+            if (fireSources is { Count: > 0 }) {
+                int[] reached = SqueakFlood(width, height, doors, (x, y) => !burns.Contains((x, y)) && !Closed(x, y));
+                if (fireSources.Any(s => s.x >= 0 && s.y >= 0 && s.x < width && s.y < height && reached[s.y * width + s.x] >= 0)) return (burns, true);
             }
-            return new HashSet<(int x, int y)>();
+            return (new HashSet<(int x, int y)>(), false);
+        }
+
+        /* SqueakFlood(); The cells reached from `seeds` stepping up, down, left and right through the cells `open` lets through (the seeds
+         * whatever they are), each one's steps from the nearest seed, -1 where not reached; */
+        static int[] SqueakFlood(int width, int height, IEnumerable<(int x, int y)> seeds, Func<int, int, bool> open) {
+            int[] steps = Enumerable.Repeat(-1, width * height).ToArray();
+            Queue<(int x, int y)> queue = new Queue<(int x, int y)>();
+            foreach ((int x, int y) in seeds)
+                if (x >= 0 && y >= 0 && x < width && y < height && steps[y * width + x] < 0) {
+                    steps[y * width + x] = 0;
+                    queue.Enqueue((x, y));
+                }
+            while (queue.Count > 0) {
+                (int cx, int cy) = queue.Dequeue();
+                foreach ((int nx, int ny) in new[] { (cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1) })
+                    if (nx >= 0 && ny >= 0 && nx < width && ny < height && steps[ny * width + nx] < 0 && open(nx, ny)) {
+                        steps[ny * width + nx] = steps[cy * width + cx] + 1;
+                        queue.Enqueue((nx, ny));
+                    }
+            }
+            return steps;
         }
 
         /* SqueakFireSources(); The cells of a room's enemies that give Fire (the DS's Hot Heads and Flamers, not a chase's), its Fire
@@ -1637,17 +1720,13 @@ namespace KatAMRandomizer {
             return cells;
         }
 
-        /* SqueakBurns(); The room's cells only Fire burns (SqueakFireOnly(), as SqueakRoomCollision() keeps them) for squeak/gimmicks.c's
-         * Burns(): u16 a count, then 4 bytes each: its cell (x, y); null where none; */
-        static byte[] SqueakBurns(SqueakMap map) {
-            var cells = SqueakRoomCollision(map);
+        /* SqueakBurns(); The room's cells only Fire burns (SqueakCells.FireOnly), its blocks' order, for squeak/gimmicks.c's Burns(): u16 a
+         * count, then 4 bytes each: its cell (x, y); null where none; */
+        static byte[] SqueakBurns(SqueakCells cells) {
             List<byte> list = new List<byte> { 0, 0 };
             int count = 0;
-            for (int b = 0; b < cells.blocks.Count; b++) {
-                (int x, int y) = cells.blocks[b];
-                uint front = map.Collision(6, x, y);
-                bool ice = SqueakIce(map, x, y) && cells.values[b] == KatAMSolid;
-                if (!ice && (cells.values[b] is KatAMStarBlock or KatAMMetalBlock || (front & 0x800) == 0 || front >> 24 != 0x38 || !cells.burnt.Contains((x, y)))) continue;
+            foreach ((int x, int y) in cells.Blocks) {
+                if (!cells.FireOnly.Contains((x, y))) continue;
                 if (x > 0xFF || y > 0xFF) throw new InvalidOperationException("A Squeak Squad room's fire-only cell is past cell 255.");
                 list.AddRange(new byte[] { (byte)x, (byte)y, 0, 0 });
                 count++;
@@ -1658,6 +1737,12 @@ namespace KatAMRandomizer {
             return list.ToArray();
         }
 
+        // SqueakHeldSolid(); A cell kept as the DS's own: a KatAM star block or metal block plain solid instead, any attack breaking those;
+        static byte SqueakHeldSolid(byte value) => value is KatAMStarBlock or KatAMMetalBlock ? KatAMSolid : value;
+        // SqueakLeftOpen(); What a broken block leaves: never a block or a solid cell (air then);
+        static byte SqueakLeftOpen(byte value) => value is KatAMStarBlock or KatAMMetalBlock or KatAMSolid ? KatAMAir : value;
+        // (KatAM's fuse cells: SqueakFuseCells' values, closed to a flight through the room);
+        const byte KatAMFuseFirst = 0x22, KatAMFuseLast = 0x27;
         // SqueakFirm(); KatAM's thin floor Kirby doesn't drop through for one he does (KatAMExpansionRooms.cs' ThinFloors()' Kept());
         static byte SqueakFirm(byte thin) => thin switch { KatAMThin => KatAMFirmThin, >= 0x10 and <= 0x13 => (byte)(thin + 4), 0x18 => 0x1A, 0x19 => 0x1B, _ => thin };
         // SqueakThinFloor(); Any of KatAM's thin floors, dropped through or not;
@@ -1670,10 +1755,9 @@ namespace KatAMRandomizer {
          * up: air, the doors are objects) and its liquid (bits 30-31, on air: 1 water, 2 lava, which hurts as spikes do; with block 2,
          * fire jets: air). Ropes and chains (top byte 0x38, ids 0x40-0x46) are climbed as ladders. Currents (ids 0x10-0x3C) stay air or
          * water here: SqueakCurrents() keeps their ways and strengths; */
-        static byte SqueakCollision(uint word) {
-            int kind = (int)(word >> 14 & 3), flags = (int)(word >> 8 & 0x3F) << 8, block = (int)(word >> 24 & 7), id = (int)(word >> 16 & 0xFF);
-            int liquid = (int)(word >> 30), shape = (int)(word & 0xFF);
-            bool rope = (word >> 24) == 0x38 && id is >= 0x40 and <= 0x46;
+        static byte SqueakCollision(SqueakWord word) {
+            int kind = word.Kind, flags = word.Flags, block = word.Block, id = word.Id, liquid = word.Liquid, shape = word.Shape;
+            bool rope = word.Family == SqueakWord.RopeFamily && id is >= 0x40 and <= 0x46;
             switch (kind) {
                 case 1:
                     if (block is 4 or 5) return KatAMStarBlock;
@@ -1831,60 +1915,50 @@ namespace KatAMRandomizer {
             return (midboss, boss);
         }
 
-        /* SqueakObjects(); A room's objects as KatAM templates: its .doe's enemies, mid-bosses, bosses and items, and its floating
-         * bubbles (section 10's gimmick 0x11). Spots: Squeak Squad's are the feet (y from the room's top), KatAM's 8 pixels over them
-         * (its own enemies' and items' on a floor). A mid-boss or boss fights on a screen: its template's area (SqueakArena()), KatAM's
-         * camera held there by an arena object (Boss()). Chests: KatAM's (see SqueakChestIndex). No enemy stands on a door or where
-         * one lands Kirby (`doorCells`: SqueakDoorClear cells across, 2 up or down, at its spot or the floor under it), as the NiDL
-         * rooms' (the rulebook's rule 2, BuildObjects()): it's left out. A world's boss in its boss room (`bossShard`: the shard it leaves
-         * + 1, its template's unk11, "ROM Expansion/squeak.h"'s SqueakBossShard) leaves it as it goes, the way out to the hub (the
-         * rulebook's rule 8). Not yet: the chase spawns, the chests' Squeak Squad treasures; */
-        // (and Flamers, their fire trails' sprites the heaviest, SqueakScreenFlamers);
-        const int SqueakDoorClear = 3, SqueakThinLift = 4, SqueakScreenEnemies = 5, SqueakScreenFlamers = 3;
-        // (the dead ends' rewards: SqueakObjects());
-        const int SqueakRewardFar = 18, SqueakRewardClear = 8, SqueakRewardsMax = 2, SqueakRewardApart = 16, SqueakRewardRoom = 30,
-                  SqueakRewardEnd = 4, SqueakRewardBigRoom = 2400;
-        // SqueakRewardItem(); A dead end's food by how far it is (cells): a Maximum Tomato past 80, Meat past 45, else a Pep Brew;
-        static byte SqueakRewardItem(int far) => far > 80 ? KatAMTomato : far > 45 ? KatAMMeat : KatAMPepBrew;
-        const byte KatAMFlamer = 0x13;
-        static readonly (int x, int y) SqueakScreenReach = (160, 120);
-        const byte SqueakChestAfterBoss = 1;     // squeak.h's SQUEAK_CHEST_AFTER_BOSS (a chest's template unk14);
-        /* (a Gold Waddle Dee's chest, squeak.h's SQUEAK_CHEST_AFTER_ENEMY: the DS's Gold Waddle Dees (enemy 0x0E) carry flag 8, as its
-         * bosses do, and their room's one chest, a piece of the Secret Map, comes once one's beaten (the owner: "Golden Waddle Dee's
-         * when defeated or inhaled, they drop the chest they possess in the position they died"): the chest's template's unk18 the Gold
-         * Waddle Dee's template's unk2 and unk3, chest.c's SqueakEnemyChestWait); */
-        const byte SqueakChestAfterEnemy = 2;
-        const int SqueakGoldWaddleDee = 0x0E, SqueakDropsReward = 8;
-        /* The Vitality halves (treasures 6-13): KatAM's Vitality (chest item 6) in a chest flagged a half (its template's unk14's high
-         * byte, squeak.h's SQUEAK_CHEST_HALF); their chests' numbers in chest.c's gSqueakVitalityChests, two of them opened one Vitality; */
-        const int SqueakVitalityFirst = 6, SqueakVitalityLast = 13, SqueakVitalityChestsMax = 8;
-        const byte KatAMVitality = 6, SqueakChestHalf = 1;
-        // (the spray paints KatAM doesn't have: treasures 83-87, Squeak Squad's sprays 14-18; KatAM's chest items 0x14-0x21 its sprays, by color);
-        const int SqueakSprayFirst = 83, KatAMSprayItem = 0x14;
-        static (List<byte[]> templates, List<byte> types) SqueakObjects(byte[] squeak, SqueakRoomFiles f, SqueakMap map, byte[] collision, bool arenas,
-                                                                         List<(int x, int y)> doorCells, byte bossShard, ref int taken, ref int chests,
-                                                                         List<int> vitalityChests = null, int[] sprayCans = null,
-                                                                         Dictionary<(SqueakRoomFiles room, int record), int> mapChests = null,
-                                                                         Dictionary<int, byte[]> heldChests = null, SqueakLairPlan lair = null,
-                                                                         List<byte[]> chaseChests = null) {
-            List<byte[]> templates = new List<byte[]>();
-            List<byte> types = new List<byte>();
-            int width = map.Width, height = map.Height;
-            bool Open(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height &&
-                                         collision[cy * width + cx] is KatAMAir or KatAMLadder or (>= 0x34 and <= KatAMWater);
-            // (an enemy a bubble held stands on the floor under it, up to 10 cells down; over a pit it stays);
-            int OnFloor(int x, int y, int reach = 10) {
+        /* SqueakPlacement; Where a room's objects stand, its rules in one place (SqueakObjects() asks it, and SqueakRewards()): its open cells
+         * (air, ladders, water: `collision`, its writer's, its doors in it), the floor under a spot, its doors' clear cells (SqueakDoorClear
+         * across, 2 up or down: no enemy starts there) and where an enemy is set down (EnemySpot()), the room's templates so far
+         * (`templates`, SqueakObjects()'s own list) for the screen's caps, and whether its way needs Fire (`keepFire`: SqueakCells.FireNeeded,
+         * the cells only Fire burns left as the way); */
+        sealed class SqueakPlacement {
+            readonly int width, height;
+            readonly byte[] collision;
+            readonly List<(int x, int y)> doorCells;
+            readonly List<byte[]> templates;
+            readonly bool keepFire;
+
+            public SqueakPlacement(SqueakRoom room, byte[] collision, List<(int x, int y)> doorCells, List<byte[]> templates) {
+                width = room.Map.Width;
+                height = room.Map.Height;
+                keepFire = room.Cells.FireNeeded;
+                this.collision = collision;
+                this.doorCells = doorCells;
+                this.templates = templates;
+            }
+            // Cell(); KatAM's collision at a cell;
+            public byte Cell(int cx, int cy) => collision[cy * width + cx];
+            public bool Open(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height &&
+                                                collision[cy * width + cx] is KatAMAir or KatAMLadder or (>= 0x34 and <= KatAMWater);
+            // OnFloor(); The floor under a spot (an enemy a bubble held stands on it), up to `reach` cells down; over a pit, the spot;
+            public int OnFloor(int x, int y, int reach = 10) {
                 for (int cy = y / 16; cy < height && cy <= y / 16 + reach; cy++)
                     if (!Open(x / 16, cy)) return cy == y / 16 ? y : cy * 16;
                 return y;
             }
-            void Add(byte[] template) {
-                templates.Add(template);
-                if (!types.Contains(template[12])) types.Add(template[12]);
+            public bool NearDoor(int cx, int cy) => doorCells.Any(c => Math.Abs(c.x - cx) <= SqueakDoorClear && Math.Abs(c.y - cy) <= 2);
+            // AwayFromDoors(); x, or the nearest spot across on the same floor, up to 8 cells, off every door's clear cells;
+            public int AwayFromDoors(int x, int y) {
+                bool Clear(int nx) => nx >= 0 && nx / 16 < width && Open(nx / 16, (y - 1) / 16) && !NearDoor(nx / 16, (y - 1) / 16)
+                                      && !NearDoor(nx / 16, (OnFloor(nx, y) - 1) / 16) && OnFloor(nx, y) == OnFloor(x, y);
+                if (Clear(x)) return x;
+                for (int d = 1; d <= 8; d++)
+                    foreach (int nx in new[] { x - d * 16, x + d * 16 })
+                        if (Clear(nx)) return nx;
+                return x;
             }
-            bool NearDoor(int cx, int cy) => doorCells.Any(c => Math.Abs(c.x - cx) <= SqueakDoorClear && Math.Abs(c.y - cy) <= 2);
-            // (the dark star isn't an enemy: it waits by the stage's first door to lead Kirby on, where Squeak Squad puts it);
-            void Enemy(int x, int y, byte type, byte behavior, byte variant = 0, bool byDoor = false) {
+            /* EnemySpot(); Where an enemy asked for at (x, y) (its feet) stands: KatAM's of `type`, or Squeak Squad's own (SqueakID, its
+             * character `behavior`); `byDoor` one meant by a door (the dark star); null where it's left out; */
+            public (int x, int y)? EnemySpot(int x, int y, byte type, byte behavior, bool byDoor) {
                 /* (an enemy whose feet are in the ground stands on its top: room 0x494's Bun, its DS spot 8 pixels into the floor,
                  * fell through it; the owner, "Room 0x494 enemies going through the ground. Nothing is ever allowed to go through the
                  * ground"); */
@@ -1900,7 +1974,7 @@ namespace KatAMRandomizer {
                     if (cy >= 0 && cy < height && !Open(x / 16, cy)) {
                         int up = 1;
                         while (up <= SqueakSunkMax && cy - up >= 0 && !Open(x / 16, cy - up)) up++;
-                        if (up > SqueakSunkMax || cy - up < 0) return;
+                        if (up > SqueakSunkMax || cy - up < 0) return null;
                         y = (cy - up + 1) * 16;
                     }
                     bool Floored(int fx) => fx >= 0 && fx / 16 < width && Open(fx / 16, (y - 1) / 16) && OnFloor(fx, y, height) is int f && (f != y || !Open(fx / 16, y / 16));
@@ -1909,36 +1983,84 @@ namespace KatAMRandomizer {
                         for (int d = 1; d <= SqueakSlideMax && moved < 0; d++)
                             foreach (int nx in new[] { x - d * 16, x + d * 16 })
                                 if (Floored(nx)) { moved = nx; break; }
-                        if (moved < 0) return;
+                        if (moved < 0) return null;
                         x = moved;
                     }
                 }
-                if (!byDoor && (NearDoor(x / 16, (y - 1) / 16) || NearDoor(x / 16, (OnFloor(x, y) - 1) / 16))) return;
+                /* (KatAM's enemies, SqueakScreenEnemies at most round any one, SqueakScreenReach pixels across and up or down: the GBA
+                 * draws fewer sprites than the DS, 6-2-6's sixteen Flamers (room 0x534) dropped every other frame, the owner: "Room 0x534
+                 * massive lag"; the rest left out, in the room's order. Squeak Squad's own characters all stay); */
+                bool Near(TemplateView t) => Math.Abs(t.X - x) <= SqueakScreenReach.x && Math.Abs(t.Y - (y - 8)) <= SqueakScreenReach.y;
+                IEnumerable<TemplateView> placed = templates.Select(t => new TemplateView(t));
+                /* (a Hot Head or Flamer where the room's way needs Fire (`keepFire`) isn't left out unless another giving Fire is near:
+                 * by a door, it's moved along its floor off the door's clear cells, else stays; over a cap, it stays. The cells only Fire
+                 * burns were the way, and with every one of them gone none burned: no way on); */
+                bool fire = keepFire && type is KatAMFlamer or KatAMHotHead;
+                bool FireNear() => placed.Any(t => t.Type is KatAMFlamer or KatAMHotHead && Near(t));
+                bool ByDoor() => NearDoor(x / 16, (y - 1) / 16) || NearDoor(x / 16, (OnFloor(x, y) - 1) / 16);
+                if (!byDoor && ByDoor()) {
+                    if (!fire) return null;
+                    x = AwayFromDoors(x, y);
+                    if (ByDoor() && FireNear()) return null;
+                }
                 /* (on a thin floor, its feet on the floor's top line, it fell through it as it came, KatAM's thin floors only catching what
                  * falls onto them from over them: 7-1-2's Snooter and Sir Kibble on its leafy ledges (room 0x56D), the owner: "there are
                  * still enemies in rooms going through platforms"; it starts SqueakThinLift pixels up and lands on it); */
                 if (y % 16 == 0 && x >= 0 && x / 16 < width && y / 16 < height && SqueakThinFloor(collision[y / 16 * width + x / 16])
                     && Open(x / 16, (y - 1) / 16)) y -= SqueakThinLift;
-                /* (KatAM's enemies, SqueakScreenEnemies at most round any one, SqueakScreenReach pixels across and up or down: the GBA
-                 * draws fewer sprites than the DS, 6-2-6's sixteen Flamers (room 0x534) dropped every other frame, the owner: "Room 0x534
-                 * massive lag"; the rest left out, in the room's order. Squeak Squad's own characters all stay); */
-                bool Near(byte[] t) => Math.Abs(ReadShort(t, 6) - x) <= SqueakScreenReach.x && Math.Abs(ReadShort(t, 8) - (y - 8)) <= SqueakScreenReach.y;
-                if (type != SqueakID && !byDoor && (templates.Count(t => t[12] <= 0x37 && t[12] is not (SqueakID or NightmareID) && Near(t)) >= SqueakScreenEnemies
-                    || type == KatAMFlamer && templates.Count(t => t[12] == KatAMFlamer && Near(t)) >= SqueakScreenFlamers)) return;
-                byte[] template = ObjectTemplate(x, y - 8, templates.Count, type);
-                template[14] = behavior;
-                template[0x12] = variant;
-                Add(template);
+                if (type != SqueakID && !byDoor && (placed.Count(t => t.Type <= 0x37 && t.Type is not (SqueakID or NightmareID) && Near(t)) >= SqueakScreenEnemies
+                    || type == KatAMFlamer && placed.Count(t => t.Type == KatAMFlamer && Near(t)) >= SqueakScreenFlamers) && (!fire || FireNear())) return null;
+                return (x, y);
             }
-            // AwayFromDoors(); x, or the nearest spot across on the same floor, up to 8 cells, off every door's clear cells;
-            int AwayFromDoors(int x, int y) {
-                bool Clear(int nx) => nx >= 0 && nx / 16 < width && Open(nx / 16, (y - 1) / 16) && !NearDoor(nx / 16, (y - 1) / 16)
-                                      && !NearDoor(nx / 16, (OnFloor(nx, y) - 1) / 16) && OnFloor(nx, y) == OnFloor(x, y);
-                if (Clear(x)) return x;
-                for (int d = 1; d <= 8; d++)
-                    foreach (int nx in new[] { x - d * 16, x + d * 16 })
-                        if (Clear(nx)) return nx;
-                return x;
+        }
+
+        /* SqueakObjects(); A room's objects as KatAM templates: its .doe's enemies, mid-bosses, bosses and items, and its floating
+         * bubbles (section 10's gimmick 0x11). Spots: Squeak Squad's are the feet (y from the room's top), KatAM's 8 pixels over them
+         * (its own enemies' and items' on a floor). A mid-boss or boss fights on a screen: its template's area (SqueakArena()), KatAM's
+         * camera held there by an arena object (Boss()). Chests: KatAM's (see SqueakChestIndex). No enemy stands on a door or where
+         * one lands Kirby (`doorCells`: SqueakDoorClear cells across, 2 up or down, at its spot or the floor under it), as the NiDL
+         * rooms' (the rulebook's rule 2, BuildObjects()): it's left out. A world's boss in its boss room (`bossShard`: the shard it leaves
+         * + 1, its template's unk11, "ROM Expansion/squeak.h"'s SqueakBossShard) leaves it as it goes, the way out to the hub (the
+         * rulebook's rule 8). Not yet: the chase spawns, the chests' Squeak Squad treasures; */
+        // (and Flamers, their fire trails' sprites the heaviest, SqueakScreenFlamers);
+        const int SqueakDoorClear = 3, SqueakThinLift = 4, SqueakScreenEnemies = 5, SqueakScreenFlamers = 3;
+        const byte KatAMFlamer = 0x13, KatAMHotHead = 0x14;
+        static readonly (int x, int y) SqueakScreenReach = (160, 120);
+        const byte SqueakChestAfterBoss = 1;     // squeak.h's SQUEAK_CHEST_AFTER_BOSS (a chest's template unk14);
+        /* (a Gold Waddle Dee's chest, squeak.h's SQUEAK_CHEST_AFTER_ENEMY: the DS's Gold Waddle Dees (enemy 0x0E) carry flag 8, as its
+         * bosses do, and their room's one chest, a piece of the Secret Map, comes once one's beaten (the owner: "Golden Waddle Dee's
+         * when defeated or inhaled, they drop the chest they possess in the position they died"): the chest's template's unk18 the Gold
+         * Waddle Dee's template's unk2 and unk3, chest.c's SqueakEnemyChestWait); */
+        const byte SqueakChestAfterEnemy = 2;
+        const int SqueakGoldWaddleDee = 0x0E, SqueakDropsReward = 8;
+        /* The Vitality halves (treasures 6-13): KatAM's Vitality (chest item 6) in a chest flagged a half (its template's unk14's high
+         * byte, squeak.h's SQUEAK_CHEST_HALF); their chests' numbers in chest.c's gSqueakVitalityChests, two of them opened one Vitality; */
+        const int SqueakVitalityFirst = 6, SqueakVitalityLast = 13, SqueakVitalityChestsMax = 8;
+        const byte KatAMVitality = 6, SqueakChestHalf = 1;
+        // (the spray paints KatAM doesn't have: treasures 83-87, Squeak Squad's sprays 14-18; KatAM's chest items 0x14-0x21 its sprays, by color);
+        const int SqueakSprayFirst = 83, KatAMSprayItem = 0x14;
+        static (List<byte[]> templates, List<byte> types) SqueakObjects(byte[] squeak, SqueakRoom room, byte[] collision, bool arenas,
+                                                                         List<(int x, int y)> doorCells, byte bossShard, ref int taken, ref int chests,
+                                                                         List<int> vitalityChests = null, int[] sprayCans = null,
+                                                                         Dictionary<(SqueakRoomFiles room, int record), int> mapChests = null,
+                                                                         Dictionary<int, byte[]> heldChests = null, SqueakLairPlan lair = null,
+                                                                         List<byte[]> chaseChests = null) {
+            SqueakRoomFiles f = room.Files;
+            SqueakMap map = room.Map;
+            List<byte[]> templates = new List<byte[]>();
+            List<byte> types = new List<byte>();
+            int width = map.Width, height = map.Height;
+            // (where they may stand: SqueakPlacement);
+            SqueakPlacement place = new SqueakPlacement(room, collision, doorCells, templates);
+            void Add(byte[] template) {
+                templates.Add(template);
+                if (!types.Contains(template[12])) types.Add(template[12]);
+            }
+            // (the dark star isn't an enemy: it waits by the stage's first door to lead Kirby on, where Squeak Squad puts it);
+            void Enemy(int x, int y, byte type, byte behavior, byte variant = 0, bool byDoor = false) {
+                if (place.EnemySpot(x, y, type, behavior, byDoor) is not (int ex, int ey)) return;
+                TemplateView template = new TemplateView(ObjectTemplate(ex, ey - 8, templates.Count, type)) { Behavior = behavior, Variant = variant };
+                Add(template.Bytes);
             }
             /* A mid-boss or boss and, first, its arena (enemies/arena.c: it holds the camera on the fight's screen, from Kirby's first
              * frame in a room a screen big, as Squeak Squad's arenas: subtype2 ONE_SCREEN). The arena is NiDL's type's (0x31): without
@@ -1946,26 +2068,24 @@ namespace KatAMRandomizer {
             void Boss(int x, int y, byte type, byte behavior, byte shard = 0, int floorRow = -1) {
                 /* (a Squeak Lair's fight, `floorRow` set, whose spot is in the ground (the Squeakers' hideouts: its first Squeaker's,
                  * 12 pixels into the treasure pile's floor) stands on that floor's top: in it, it was pushed out sideways); */
-                if (floorRow >= 0 && !Open(x / 16, (y - 1) / 16)) {
+                if (floorRow >= 0 && !place.Open(x / 16, (y - 1) / 16)) {
                     int cy = (y - 1) / 16;
-                    while (cy > 0 && !Open(x / 16, cy - 1)) cy--;
+                    while (cy > 0 && !place.Open(x / 16, cy - 1)) cy--;
                     y = cy * 16;
                 }
-                byte[] template = ObjectTemplate(x, y - 8, templates.Count + 1, type);
-                template[14] = behavior;
-                template[0x11] = shard;
+                TemplateView template = new TemplateView(ObjectTemplate(x, y - 8, templates.Count + 1, type)) { Behavior = behavior, Shard = shard };
                 SqueakArena(template, map, collision, floorRow);
                 if (!arenas) {
-                    template[3] = (byte)templates.Count;
-                    Add(template);
+                    template.Number = (byte)templates.Count;
+                    Add(template.Bytes);
                     return;
                 }
-                byte[] arena = (byte[])template.Clone();
-                arena[3] = (byte)templates.Count;
-                arena[12] = NightmareID; arena[14] = ArenaBehavior;
-                arena[0x10] = (byte)(floorRow < 0 && width * 16 <= SqueakScreenRoom.width && height * 16 <= SqueakScreenRoom.height ? 2 : 0);
-                Add(arena);
-                Add(template);
+                TemplateView arena = new TemplateView((byte[])template.Bytes.Clone()) {
+                    Number = (byte)templates.Count, Type = NightmareID, Behavior = ArenaBehavior,
+                    Subtype2 = (byte)(floorRow < 0 && width * 16 <= SqueakScreenRoom.width && height * 16 <= SqueakScreenRoom.height ? 2 : 0)
+                };
+                Add(arena.Bytes);
+                Add(template.Bytes);
             }
             int takenAt = taken, chestAt = chests;
             /* (an item in a dig cell, inside the dirt, stays there till it's dug, as the DS's (its template's unk22 bit 8: KatAM's floating
@@ -1974,11 +2094,11 @@ namespace KatAMRandomizer {
              * staying inside the dirt"); */
             HashSet<(int x, int y)> dirt = SqueakDigCells(map, collision).ToHashSet();
             void Item(int x, int y, byte type) {
-                byte[] template = ObjectTemplate(x, y - 8, templates.Count, type);
-                template[2] = (byte)(SqueakTakenKind + takenAt / 256);
-                template[3] = (byte)(takenAt++ % 256);
-                if (dirt.Contains((x / 16, (y - 1) / 16))) template[0x22] |= 8;
-                Add(template);
+                TemplateView template = new TemplateView(ObjectTemplate(x, y - 8, templates.Count, type)) {
+                    Unk2 = (byte)(SqueakTakenKind + takenAt / 256), Number = (byte)(takenAt++ % 256)
+                };
+                if (dirt.Contains((x / 16, (y - 1) / 16))) template.Flags |= 8;
+                Add(template.Bytes);
             }
             void Ability(int x, int y, int ability) {
                 // (the "?": an ability of SqueakAbilityEnemies picked by the spot, the same each build);
@@ -1986,7 +2106,7 @@ namespace KatAMRandomizer {
                     int[] abilities = SqueakAbilityEnemies.Keys.OrderBy(a => a).ToArray();
                     ability = abilities[(x / 16 * 7 + y / 16 * 13) % abilities.Length];
                 }
-                if (SqueakAbilityEnemies.TryGetValue(ability, out var enemy)) Enemy(x, OnFloor(x, y), enemy.type, enemy.behavior, enemy.variant);
+                if (SqueakAbilityEnemies.TryGetValue(ability, out var enemy)) Enemy(x, place.OnFloor(x, y), enemy.type, enemy.behavior, enemy.variant);
                 else Item(x, y, KatAMCherry);
             }
 
@@ -2031,7 +2151,7 @@ namespace KatAMRandomizer {
                         /* (a Gold Waddle Dee holding the room's chest, by a door: moved along its floor off the door's clear cells, not
                          * left out with it, the chest then coming out of nothing: room 0x488's beside its door, the owner: "Room 0x488
                          * missing golden waddle dee"); */
-                        if (id == SqueakGoldWaddleDee && (flags & SqueakDropsReward) != 0) x = AwayFromDoors(x, y);
+                        if (id == SqueakGoldWaddleDee && (flags & SqueakDropsReward) != 0) x = place.AwayFromDoors(x, y);
                         Enemy(x, darkStar ? y + 8 : y, SqueakID, (byte)character, variant, darkStar);
                         if (id == SqueakGoldWaddleDee && (flags & SqueakDropsReward) != 0 && templates.Count > before) goldDee = templates[^1];
                     } else if (SqueakBosses.TryGetValue(id, out int boss)) {
@@ -2067,17 +2187,17 @@ namespace KatAMRandomizer {
                             if (cx < 0 || cx >= width) return false;
                             for (int cy = y / 16; cy < height && cy <= y / 16 + 6; cy++) {
                                 byte c = collision[cy * width + cx];
-                                if (c != KatAMAir) return cy > y / 16 && !Open(cx, cy);
+                                if (c != KatAMAir) return cy > y / 16 && !place.Open(cx, cy);
                             }
                             return false;
                         }
-                        if (chaseChest && OnFloor(x, y, height) == y && Open(x / 16, y / 16)) {
+                        if (chaseChest && place.OnFloor(x, y, height) == y && place.Open(x / 16, y / 16)) {
                             for (int d = 1; d <= 8; d++) {
                                 if (DryFloor(x / 16 + d)) { x = (x / 16 + d) * 16 + 8; break; }
                                 if (DryFloor(x / 16 - d)) { x = (x / 16 - d) * 16 + 8; break; }
                             }
                         }
-                        int floor = OnFloor(x, y, height);
+                        int floor = place.OnFloor(x, y, height);
                         /* (one on a moving platform or a thunder cloud (gimmicks 4, 5: their top 8 pixels over their spot), 1-6-7's, 6-4-4's,
                          * 7-5-1's: on its top, where the platform carries it, squeak/gimmicks.c's PlatformCarryObjects(); on the floor under
                          * it, the platform went off without it: the owner, "Some chests on top of movable platforms are not moving with the
@@ -2088,11 +2208,11 @@ namespace KatAMRandomizer {
                         /* (one buried in the rock, under its top: on the floor of the first open space under it, where it falls to; a
                          * door over it is no rock: 2-6-3's big chest on its ledge, a mirror's door cell over it, fell to the floor below,
                          * on the Cherry there); */
-                        bool OpenOrDoor(int cx, int cy) => Open(cx, cy) || cx >= 0 && cy >= 0 && cx < width && cy < height && collision[cy * width + cx] >= 0xFC;
-                        if (under == null && !Open(x / 16, y / 16) && !OpenOrDoor(x / 16, (y - 1) / 16)) {
+                        bool OpenOrDoor(int cx, int cy) => place.Open(cx, cy) || cx >= 0 && cy >= 0 && cx < width && cy < height && collision[cy * width + cx] >= 0xFC;
+                        if (under == null && !place.Open(x / 16, y / 16) && !OpenOrDoor(x / 16, (y - 1) / 16)) {
                             int cy = y / 16;
-                            while (cy < height && !Open(x / 16, cy)) cy++;
-                            if (cy < height) floor = OnFloor(x, cy * 16, height);
+                            while (cy < height && !place.Open(x / 16, cy)) cy++;
+                            if (cy < height) floor = place.OnFloor(x, cy * 16, height);
                         }
                         /* (a big one, Squeak Squad's platinum chest, is KatAM's small chest too (the owner: "We should drop the big
                          * platinum chests from the ROM and use KatAM's small chests instead. Ensure these have physics."): KatAM's
@@ -2186,63 +2306,9 @@ namespace KatAMRandomizer {
                     else Ability(x, y, held[1]);
                 }
             }
-            /* Exploration's rewards (the rulebook's rule 10; the owner: "There are areas in rooms that have nothing in them for no reason.
-             * It would be wise to reward exploration with a chest or a branching path [...] VERY IMPORTANT to reward the player"): a
-             * room's dead ends, the standing spots at the ends of its branches farthest from its ways in and out (its doors, the levels'
-             * doors and where they land Kirby, its gimmicks: flown to over its open cells, `away` from them all; none nearer than
-             * SqueakRewardEnd farther), at least SqueakRewardFar cells away and with
-             * nothing put there within SqueakRewardClear (an item, a chest, a gimmick), each get a food, the farther the better
-             * (SqueakRewardItem()), SqueakRewardsMax at most a room (one more past SqueakRewardBigRoom cells), SqueakRewardApart cells from each other, not in water, a lair, a boss
-             * room or a fight's arena, the room's objects, its door cells (each a mirror at most) and its gimmicks' objects (both after them) under SqueakRewardRoom,
-             * KatAM's rooms holding 31; */
-            if (lair == null && bossShard == 0 && objects != null) {
-                // (a fight's arena, its template's area: none in it);
-                List<(int x0, int y0, int x1, int y1)> arenaBoxes = templates.Where(t => t[12] is NightmareID or (>= 0x38 and <= 0x46))
-                    .Select(t => (x0: (ReadShort(t, 6) + (short)ReadShort(t, 0x1A)) / 16, y0: (ReadShort(t, 8) + (short)ReadShort(t, 0x1C)) / 16,
-                                  x1: (ReadShort(t, 6) + (short)ReadShort(t, 0x1A) + ReadShort(t, 0x1E)) / 16, y1: (ReadShort(t, 8) + (short)ReadShort(t, 0x1C) + ReadShort(t, 0x20)) / 16)).ToList();
-                // (a door's cell itself isn't open: KatAM's door collision; it's where the way starts all the same);
-                List<(int x, int y)> seeds = doorCells.Concat(map.Gimmicks().Select(g => (x: g.X / 16, y: g.Y / 16)))
-                    .Where(c => c.x >= 0 && c.y >= 0 && c.x < width && c.y < height).Distinct().ToList();
-                int[] away = Enumerable.Repeat(-1, width * height).ToArray();
-                Queue<(int x, int y)> open = new Queue<(int x, int y)>();
-                foreach ((int x, int y) c in seeds) { away[c.y * width + c.x] = 0; open.Enqueue(c); }
-                while (open.Count > 0) {
-                    (int cx, int cy) = open.Dequeue();
-                    foreach ((int nx, int ny) in new[] { (cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1) })
-                        if (Open(nx, ny) && away[ny * width + nx] < 0) {
-                            away[ny * width + nx] = away[cy * width + cx] + 1;
-                            open.Enqueue((nx, ny));
-                        }
-                }
-                List<(int x, int y)> things = templates.Where(t => t[12] is not (<= 0x37)).Select(t => (x: ReadShort(t, 6) / 16, y: (ReadShort(t, 8) + 8) / 16))
-                    .Concat(map.Gimmicks().Select(g => (x: g.X / 16, y: g.Y / 16))).ToList();
-                List<(int x, int y)> rewards = new List<(int x, int y)>();
-                // (the objects its gimmicks make after these: AddSqueakRooms(), types 0-0xF);
-                int gimmickObjects = map.Gimmicks().Count(g => g.Type <= 0xF);
-                // (a dead end: no open cell out of water within SqueakRewardEnd farther from the ways than it, the end of a branch, 0x549's shaft's foot);
-                bool DeadEnd((int x, int y) c) {
-                    for (int dy = -SqueakRewardEnd; dy <= SqueakRewardEnd; dy++)
-                        for (int dx = -SqueakRewardEnd; dx <= SqueakRewardEnd; dx++) {
-                            int nx = c.x + dx, ny = c.y + dy;
-                            if (nx >= 0 && ny >= 0 && nx < width && ny < height && away[ny * width + nx] > away[c.y * width + c.x]
-                                && collision[ny * width + nx] is not (>= 0x34 and <= KatAMWater)) return false;
-                        }
-                    return true;
-                }
-                var spots = Enumerable.Range(0, width * height).Select(i => (x: i % width, y: i / width))
-                    .Where(c => c.y + 1 < height && away[c.y * width + c.x] >= SqueakRewardFar && collision[c.y * width + c.x] == KatAMAir
-                                && !Open(c.x, c.y + 1) && collision[(c.y + 1) * width + c.x] != KatAMSpikes && DeadEnd(c))
-                    .OrderByDescending(c => away[c.y * width + c.x]).ThenBy(c => c.x).ThenBy(c => c.y);
-                int most = width * height > SqueakRewardBigRoom ? SqueakRewardsMax + 1 : SqueakRewardsMax;
-                foreach (var c in spots) {
-                    if (rewards.Count >= most || templates.Count + doorCells.Count + gimmickObjects >= SqueakRewardRoom) break;
-                    if (things.Any(t => Math.Max(Math.Abs(t.x - c.x), Math.Abs(t.y - c.y)) <= SqueakRewardClear)
-                        || arenaBoxes.Any(b => c.x >= b.x0 && c.x <= b.x1 && c.y >= b.y0 && c.y <= b.y1)
-                        || rewards.Any(r => Math.Max(Math.Abs(r.x - c.x), Math.Abs(r.y - c.y)) < SqueakRewardApart)) continue;
-                    rewards.Add(c);
-                    Item(c.x * 16 + 8, (c.y + 1) * 16, SqueakRewardItem(away[c.y * width + c.x]));
-                }
-            }
+            // (exploration's rewards, the rulebook's rule 10: SqueakRewards());
+            if (lair == null && bossShard == 0 && objects != null)
+                foreach ((int x, int y, byte item) in SqueakRewards(place, map, templates, doorCells)) Item(x, y, item);
             taken = takenAt;
             chests = chestAt;
             /* (a world's boss room: the boss's shard comes over its chest's spot, centred on the room's art, as the DS's reward
@@ -2258,6 +2324,63 @@ namespace KatAMRandomizer {
             return (templates, types);
         }
 
+        const int SqueakRewardFar = 18, SqueakRewardClear = 8, SqueakRewardsMax = 2, SqueakRewardApart = 16, SqueakRewardRoom = 30,
+                  SqueakRewardEnd = 4, SqueakRewardBigRoom = 2400;
+        // SqueakRewardItem(); A dead end's food by how far it is (cells): a Maximum Tomato past 80, Meat past 45, else a Pep Brew;
+        static byte SqueakRewardItem(int far) => far > 80 ? KatAMTomato : far > 45 ? KatAMMeat : KatAMPepBrew;
+        /* SqueakRewards(); Exploration's rewards (the rulebook's rule 10; the owner: "There are areas in rooms that have nothing in them for no reason.
+         * It would be wise to reward exploration with a chest or a branching path [...] VERY IMPORTANT to reward the player"): a
+         * room's dead ends, the standing spots at the ends of its branches farthest from its ways in and out (its doors, the levels'
+         * doors and where they land Kirby, its gimmicks: flown to over its open cells, `away` from them all; none nearer than
+         * SqueakRewardEnd farther), at least SqueakRewardFar cells away and with
+         * nothing put there within SqueakRewardClear (an item, a chest, a gimmick), each get a food, the farther the better
+         * (SqueakRewardItem()), SqueakRewardsMax at most a room (one more past SqueakRewardBigRoom cells), SqueakRewardApart cells from each other, not in water, a lair, a boss
+         * room or a fight's arena, the room's objects, its door cells (each a mirror at most) and its gimmicks' objects (both after them) under SqueakRewardRoom,
+         * KatAM's rooms holding 31. Each: its spot (its
+         * template's, the floor's top under the cell's middle) and food; */
+        static List<(int x, int y, byte item)> SqueakRewards(SqueakPlacement place, SqueakMap map, IReadOnlyList<byte[]> templates, List<(int x, int y)> doorCells) {
+            int width = map.Width, height = map.Height;
+            IEnumerable<TemplateView> placed = templates.Select(t => new TemplateView(t));
+            // (a fight's arena, its template's area: none in it);
+            List<(int x0, int y0, int x1, int y1)> arenaBoxes = placed.Where(t => t.Type is NightmareID or (>= 0x38 and <= 0x46)).Select(t => t.Box)
+                .Select(b => (x0: b.left / 16, y0: b.top / 16, x1: (b.left + b.width) / 16, y1: (b.top + b.height) / 16)).ToList();
+            // (a door's cell itself isn't open: KatAM's door collision; it's where the way starts all the same);
+            List<(int x, int y)> seeds = doorCells.Concat(map.Gimmicks().Select(g => (x: g.X / 16, y: g.Y / 16)))
+                .Where(c => c.x >= 0 && c.y >= 0 && c.x < width && c.y < height).Distinct().ToList();
+            int[] away = SqueakFlood(width, height, seeds, place.Open);
+            List<(int x, int y)> things = placed.Where(t => t.Type is not (<= 0x37)).Select(t => (x: t.X / 16, y: (t.Y + 8) / 16))
+                .Concat(map.Gimmicks().Select(g => (x: g.X / 16, y: g.Y / 16))).ToList();
+            List<(int x, int y)> rewards = new List<(int x, int y)>();
+            List<(int x, int y, byte item)> items = new List<(int x, int y, byte item)>();
+            // (the objects its gimmicks make after these: AddSqueakRooms(), types 0-0xF);
+            int gimmickObjects = map.Gimmicks().Count(g => g.Type <= 0xF);
+            // (a dead end: no open cell out of water within SqueakRewardEnd farther from the ways than it, the end of a branch, 0x549's shaft's foot);
+            bool DeadEnd((int x, int y) c) {
+                for (int dy = -SqueakRewardEnd; dy <= SqueakRewardEnd; dy++)
+                    for (int dx = -SqueakRewardEnd; dx <= SqueakRewardEnd; dx++) {
+                        int nx = c.x + dx, ny = c.y + dy;
+                        if (nx >= 0 && ny >= 0 && nx < width && ny < height && away[ny * width + nx] > away[c.y * width + c.x]
+                            && place.Cell(nx, ny) is not (>= 0x34 and <= KatAMWater)) return false;
+                    }
+                return true;
+            }
+            var spots = Enumerable.Range(0, width * height).Select(i => (x: i % width, y: i / width))
+                .Where(c => c.y + 1 < height && away[c.y * width + c.x] >= SqueakRewardFar && place.Cell(c.x, c.y) == KatAMAir
+                            && !place.Open(c.x, c.y + 1) && place.Cell(c.x, c.y + 1) != KatAMSpikes && DeadEnd(c))
+                .OrderByDescending(c => away[c.y * width + c.x]).ThenBy(c => c.x).ThenBy(c => c.y);
+            int most = width * height > SqueakRewardBigRoom ? SqueakRewardsMax + 1 : SqueakRewardsMax;
+            foreach (var c in spots) {
+                // (each reward a template too, as the room's others);
+                if (rewards.Count >= most || templates.Count + rewards.Count + doorCells.Count + gimmickObjects >= SqueakRewardRoom) break;
+                if (things.Any(t => Math.Max(Math.Abs(t.x - c.x), Math.Abs(t.y - c.y)) <= SqueakRewardClear)
+                    || arenaBoxes.Any(b => c.x >= b.x0 && c.x <= b.x1 && c.y >= b.y0 && c.y <= b.y1)
+                    || rewards.Any(r => Math.Max(Math.Abs(r.x - c.x), Math.Abs(r.y - c.y)) < SqueakRewardApart)) continue;
+                rewards.Add(c);
+                items.Add((c.x * 16 + 8, (c.y + 1) * 16, SqueakRewardItem(away[c.y * width + c.x])));
+            }
+            return items;
+        }
+
         /* SqueakArena(); A mid-boss's or boss's fight area (its template's +0x1A: left and top from its spot, width, height): a screen
          * (KatAM's 240 by 160, the room's if smaller, 8 pixels in from its sides) across the room's middle when the room is two screens
          * wide at most, else round its spot; its bottom 32 pixels under the floor it stands on (the HUD over half of that). Squeak
@@ -2267,11 +2390,11 @@ namespace KatAMRandomizer {
         /* (a Squeak Lair's, `from` its landing's floor: the whole room, the camera scrolling over it all as the DS's, its hideouts (18 by
          * 15 cells, 18 by 32) a screen and more on the GBA; one screen's cut its top off, the owner: "Some Squeak Lair rooms get cutoff
          * and the camera does not scroll all the way up"); */
-        static void SqueakArena(byte[] template, SqueakMap map, byte[] collision, int from = -1) {
+        static void SqueakArena(TemplateView template, SqueakMap map, byte[] collision, int from = -1) {
             const int ScreenWidth = 240, ScreenHeight = 160, Edge = 8, UnderFloor = 32, ArenaRoom = 36;
-            int width = map.Width * 16, height = map.Height * 16, x = ReadShort(template, 6), y = ReadShort(template, 8);
+            int width = map.Width * 16, height = map.Height * 16, x = template.X, y = template.Y;
             if (from >= 0) {
-                WriteShorts(template, 0x1A, Edge - x, Edge - y, width - 2 * Edge, height - 2 * Edge);
+                template.SetBox(Edge, Edge, width - 2 * Edge, height - 2 * Edge);
                 return;
             }
             int arenaWidth = Math.Min(ScreenWidth, width - 2 * Edge), arenaHeight = Math.Min(ScreenHeight, height - 2 * Edge);
@@ -2292,7 +2415,7 @@ namespace KatAMRandomizer {
                 top = Math.Clamp(Math.Clamp(top, y0, Math.Max(y0, y1 - arenaHeight)), Edge, Math.Max(Edge, height - Edge - arenaHeight));
                 break;
             }
-            WriteShorts(template, 0x1A, left - x, top - y, arenaWidth, arenaHeight);
+            template.SetBox(left, top, arenaWidth, arenaHeight);
         }
 
         /* Squeak Squad's rooms in the ROM (AddSqueakRooms()): the 8 worlds' stages (SqueakWorldRooms(), the test stages left out), each
@@ -2413,7 +2536,7 @@ namespace KatAMRandomizer {
         const byte EightDirCannonType = 0x8B, SqueakFixedCannon = 0x9E, SqueakTurningCannon = 0x9D;
         // (a switch: gimmick 0, KatAM's object 0x8D with its template's unk11 squeak.h's SQUEAK_SWITCH_OBJECT, chest.c's SqueakCreateSwitch);
         const byte HammerPegType = 0x8D, SqueakSwitchObject = 0x9C;
-        const int SqueakSwitchGimmick = 0, SqueakSwitchBlocks = 0x10;
+        const int SqueakSwitchGimmick = 0, SqueakSwitchBlocks = KatAMExpansionCode.Entries.Blocks;
         /* SqueakItemCells(); The cells of a room's items (its .doe items: chests, kinds 0x11, 0x14, and the foods, 1-Ups and the rest): no
          * door goes on one (NearGimmick(); 5-3-6's way on stood on its meat, hiding it); */
         static IEnumerable<(int x, int y)> SqueakItemCells(byte[] squeak, SqueakRoomFiles f) {
@@ -2471,8 +2594,10 @@ namespace KatAMRandomizer {
             return cells;
         }
         // (the gimmicks that talk to others: squeak/gimmicks.c; its shutters on object 0x8D with their template's unk11 SqueakShutterObject);
-        const int SqueakShutterGimmick = 2, SqueakFireGimmick = 7, SqueakTriggerArea = 0x15, SqueakRelay = 0x16, SqueakRandomRelay = 0x17,
-                  SqueakQuake = 0x13, SqueakCameraArea = 0x14, SqueakEmitter = 0x19, SqueakStreaks = 0x18, SqueakLight = 0x12, SqueakSoundGimmick = 0x1A, SqueakMailGimmicks = 60;
+        // (the types squeak/gimmicks.c's task runs, and its gimmicks' mail slots: squeak.h's table, KatAMExpansionCode.Entries);
+        const int SqueakShutterGimmick = 2, SqueakFireGimmick = 7, SqueakTriggerArea = KatAMExpansionCode.Entries.Trigger, SqueakRelay = KatAMExpansionCode.Entries.Relay,
+                  SqueakRandomRelay = KatAMExpansionCode.Entries.RandomRelay, SqueakQuake = KatAMExpansionCode.Entries.Quake, SqueakCameraArea = KatAMExpansionCode.Entries.Camera, SqueakEmitter = KatAMExpansionCode.Entries.Emitter,
+                  SqueakStreaks = KatAMExpansionCode.Entries.Streaks, SqueakLight = KatAMExpansionCode.Entries.Light, SqueakSoundGimmick = KatAMExpansionCode.Entries.Sound, SqueakMailGimmicks = KatAMExpansionCode.Entries.MailGimmicks;
         const byte SqueakShutterObject = 0x9B, SqueakFireObject = 0x9A;
         // (per look its box, pixels around its spot: squeak/gimmicks.c's sShutterBoxes);
         static readonly int[][] SqueakShutterBoxes = { new[] { -8, -16, 8, 16 }, new[] { -16, -8, 16, 8 }, new[] { -16, -8, 16, 8 }, new[] { -17, -8, 16, 8 },
@@ -2587,113 +2712,68 @@ namespace KatAMRandomizer {
             return route;
         }
 
-        /* SqueakGimmickList(); A room's gimmicks its task runs (squeak/gimmicks.c's gSqueakGimmickRooms: trigger areas, relays, quake
-         * triggers, the effect emitters, the camera areas (not in a room whose fight's arena holds the camera: `arena`), and the block
-         * groups made chains,
-         * `chains`): a count, then 24 bytes each (type, index, x, y, the parameters' first 18 bytes); null none. A camera area's bounds
-         * (its first 4 u16s: x0, y0, x1, y1) have their y in the DS's world, up from the room's bottom: here from its top (`height`, the
-         * room's in pixels, less them, swapped), as the entries' spots are; */
-        static byte[] SqueakGimmickList(List<SqueakGimmick> gimmicks, IReadOnlySet<(int x, int y)> chains, bool arena, int height, SqueakChase chase = null,
-                                        IReadOnlyList<(int x, int y)> lairExits = null, int currents = 0, int crumbles = 0,
-                                        IEnumerable<SqueakPhaseWarp> phaseWarps = null, int burns = 0, (int x, int y)? fuseWick = null) {
-            List<byte> list = new List<byte> { 0, 0, 0, 0 };
+        /* SqueakEntryList; A room's list for squeak/gimmicks.c's task (gSqueakGimmickRooms, gSqueakChaseRooms): a count, its chase's key,
+         * 2 bytes unused, then 24 bytes an entry (its type, its index among the room's gimmicks, x, y, its parameters' first 18 bytes).
+         * The DS's own gimmicks keep their index (AddGimmick()); the entries made here (Add()) take the next past them, none past
+         * SqueakMailGimmicks or 255 in all; */
+        internal sealed class SqueakEntryList {
+            const int EntrySize = 24, ParameterBytes = 18;
+            readonly List<byte> list = new List<byte> { 0, 0, 0, 0 };
+            int next;
+
+            public SqueakEntryList(int firstIndex) => next = firstIndex;
+            public void AddGimmick(SqueakGimmick g, int index, byte[] parameters) => Write(g.Type, index, g.X, g.Y, parameters);
+            public void Add(byte type, int x, int y, params byte[] parameters) {
+                if (next >= SqueakMailGimmicks || list[0] == 0xFF) return;
+                Write(type, next++, x, y, parameters);
+            }
+            // AddChase(); A chase's key, then its entries: its walls, its Squeaks, its chests (see "The chases" below);
+            public void AddChase(SqueakChase chase) {
+                list[1] = chase.Key;
+                foreach ((int x, int y) in chase.Walls) Add(SqueakChaseWall, x, y);
+                foreach ((int x, int y, byte character, byte variant) in chase.Spawns) Add(SqueakChaseSpawnEntry, x, y, character, variant);
+                foreach (byte[] chest in chase.Chests ?? new List<byte[]>())
+                    Add(SqueakChaseChestEntry, ReadShort(chest, 6), ReadShort(chest, 8), chest[14], chest[0x12], chest[0x16], chest[0x17], chest[0x15], chest[0xC]);
+            }
+            void Write(int type, int index, int x, int y, byte[] parameters) {
+                byte[] entry = new byte[EntrySize];
+                entry[0] = (byte)type;
+                entry[1] = (byte)index;
+                WriteShort(entry, 2, x);
+                WriteShort(entry, 4, y);
+                parameters?.Take(ParameterBytes).ToArray().CopyTo(entry, 6);
+                list.AddRange(entry);
+                list[0]++;
+            }
+            // ToArray(); The list, null with no entry and no chase;
+            public byte[] ToArray() => list[0] == 0 && list[1] == 0 ? null : list.ToArray();
+        }
+        // SqueakPointer(); An entry's parameters holding a ROM address (a list or grid written at `at`);
+        static byte[] SqueakPointer(int at) {
+            byte[] p = new byte[4];
+            WriteInt(p, 0, at + 0x08000000);
+            return p;
+        }
+
+        /* SqueakGimmickEntries(); A room's gimmicks its task runs (trigger areas, relays, quake triggers, the effect emitters, the camera
+         * areas (not in a room whose fight's arena holds the camera: `arena`), and the block groups made chains, `chains`), as the start
+         * of its SqueakEntryList. A camera area's bounds (its first 4 u16s: x0, y0, x1, y1) have their y in the DS's world, up from the
+         * room's bottom: here from its top (`height`, the room's in pixels, less them, swapped), as the entries' spots are; */
+        static SqueakEntryList SqueakGimmickEntries(List<SqueakGimmick> gimmicks, IReadOnlySet<(int x, int y)> chains, bool arena, int height) {
+            SqueakEntryList entries = new SqueakEntryList(gimmicks.Count);
             for (int i = 0; i < gimmicks.Count && i < SqueakMailGimmicks; i++) {
                 SqueakGimmick g = gimmicks[i];
                 if (!(g.Type is SqueakTriggerArea or SqueakRelay or SqueakRandomRelay or SqueakQuake or SqueakEmitter or SqueakStreaks or SqueakLight or SqueakSoundGimmick || g.Type == SqueakCameraArea && !arena
                       || g.Type == SqueakSwitchBlocks && chains.Contains((g.X / 16, g.Y / 16)))) continue;
-                byte[] entry = new byte[24];
-                entry[0] = (byte)g.Type;
-                entry[1] = (byte)i;
-                WriteShort(entry, 2, g.X);
-                WriteShort(entry, 4, g.Y);
-                g.Parameters?.Take(18).ToArray().CopyTo(entry, 6);
+                byte[] parameters = g.Parameters?.Take(18).ToArray();
                 if (g.Type == SqueakCameraArea && g.Parameters?.Length >= 8) {
                     int top = height - ReadShort(g.Parameters, 6), bottom = height - ReadShort(g.Parameters, 2);
-                    WriteShort(entry, 6 + 2, Math.Max(0, top));
-                    WriteShort(entry, 6 + 6, Math.Max(0, bottom));
+                    WriteShort(parameters, 2, Math.Max(0, top));
+                    WriteShort(parameters, 6, Math.Max(0, bottom));
                 }
-                list.AddRange(entry);
-                list[0]++;
+                entries.AddGimmick(g, i, parameters);
             }
-            if (chase != null) AddChaseEntries(list, chase, gimmicks.Count);
-            // (a Squeak Lair's way out, shut till its mini-boss is beaten: SqueakLairExitEntry, x and y its cell's pixels, its index past
-            // the others');
-            int next = gimmicks.Count;
-            for (int at = 4; at < list.Count; at += 24) next = Math.Max(next, list[at + 1] + 1);
-            foreach ((int x, int y) in lairExits ?? new List<(int, int)>()) {
-                if (next >= SqueakMailGimmicks || list[0] == 0xFF) break;
-                byte[] entry = new byte[24];
-                entry[0] = SqueakLairExitEntry;
-                entry[1] = (byte)next++;
-                WriteShort(entry, 2, x * 16);
-                WriteShort(entry, 4, y * 16);
-                list.AddRange(entry);
-                list[0]++;
-            }
-            // (the room's currents, SqueakCurrentsEntry: its first 4 bytes the address of their grid, SqueakCurrents());
-            if (currents != 0 && next < SqueakMailGimmicks && list[0] != 0xFF) {
-                byte[] entry = new byte[24];
-                entry[0] = SqueakCurrentsEntry;
-                entry[1] = (byte)next++;
-                WriteInt(entry, 6, currents);
-                list.AddRange(entry);
-                list[0]++;
-            }
-            // (its walk-once blocks, SqueakCrumblesEntry: its first 4 bytes the address of their list, SqueakCrumbles());
-            if (crumbles != 0 && next < SqueakMailGimmicks && list[0] != 0xFF) {
-                byte[] entry = new byte[24];
-                entry[0] = SqueakCrumblesEntry;
-                entry[1] = (byte)next++;
-                WriteInt(entry, 6, crumbles);
-                list.AddRange(entry);
-                list[0]++;
-            }
-            // (its cells only Fire burns, SqueakBurnsEntry: its first 4 bytes the address of their list, SqueakBurns());
-            if (burns != 0 && next < SqueakMailGimmicks && list[0] != 0xFF) {
-                byte[] entry = new byte[24];
-                entry[0] = SqueakBurnsEntry;
-                entry[1] = (byte)next++;
-                WriteInt(entry, 6, burns);
-                list.AddRange(entry);
-                list[0]++;
-            }
-            // (the finale's ways on by themselves, SqueakPhaseWarpEntry: the room, the cell + 1, after its fight or not: SqueakPhaseWarps);
-            foreach (SqueakPhaseWarp warp in phaseWarps ?? Enumerable.Empty<SqueakPhaseWarp>()) {
-                if (next >= SqueakMailGimmicks || list[0] == 0xFF) break;
-                byte[] entry = new byte[24];
-                entry[0] = SqueakPhaseWarpEntry;
-                entry[1] = (byte)next++;
-                WriteShort(entry, 2, warp.X * 16 + 8);
-                WriteShort(entry, 4, warp.Y * 16 + 8);
-                WriteShort(entry, 6, warp.ToRoom);
-                entry[8] = (byte)warp.ToX;
-                entry[9] = (byte)warp.ToY;
-                entry[10] = (byte)(warp.AfterFight ? 1 : 0);
-                list.AddRange(entry);
-                list[0]++;
-            }
-            /* (its fuse's wick, lit from the side (SqueakFuse()), SqueakFuseWickEntry at the fuse object's spot: KatAM's wick, a cell over the
-             * rope's end the DS draws, hidden till it's lit, squeak/gimmicks.c's FuseWick(); the owner: "the fuse rope start seems to be
-             * offset by some pixels"); */
-            if (fuseWick is { } wick && next < SqueakMailGimmicks && list[0] != 0xFF) {
-                byte[] entry = new byte[24];
-                entry[0] = SqueakFuseWickEntry;
-                entry[1] = (byte)next++;
-                WriteShort(entry, 2, wick.x);
-                WriteShort(entry, 4, wick.y);
-                list.AddRange(entry);
-                list[0]++;
-            }
-            // (its candles' light, SqueakCandleLightEntry: the far view's light the room's candles turn up and down, squeak/gimmicks.c's
-            // CandleLight());
-            if (gimmicks.Any(g => g.Type == SqueakCandleGimmick) && next < SqueakMailGimmicks && list[0] != 0xFF) {
-                byte[] entry = new byte[24];
-                entry[0] = SqueakCandleLightEntry;
-                entry[1] = (byte)next++;
-                list.AddRange(entry);
-                list[0]++;
-            }
-            return list[0] == 0 && list[1] == 0 ? null : list.ToArray();
+            return entries;
         }
 
         /* The chases (squeak.h's "The chases", squeak/gimmicks.c; the owner: "an invisible trigger wall on the position of the chest, the
@@ -2703,44 +2783,25 @@ namespace KatAMRandomizer {
          * out once one's passed (SqueakChaseSpawn: KatAM's template spot, the character and its variant): in Squeak Squad's stages its
          * own chase spawns (its objects' flag 4: the Squeaks among them, Spinni, Doc, Storo, the Squeakers), which come out on the DS
          * once Kirby carries off the stage's chest; their indexes after the room's gimmicks'; */
-        const byte SqueakChaseWall = 0xF0, SqueakChaseSpawnEntry = 0xF1;
+        const byte SqueakChaseWall = KatAMExpansionCode.Entries.Chase, SqueakChaseSpawnEntry = KatAMExpansionCode.Entries.ChaseSpawn;
         // (a Squeak Lair's way out: squeak/gimmicks.c's GIMMICK_LAIR_EXIT, its door opened once no mini-boss is left in the room);
-        const byte SqueakLairExitEntry = 0xF2;
+        const byte SqueakLairExitEntry = KatAMExpansionCode.Entries.LairExit;
         // (a room's currents: squeak/gimmicks.c's GIMMICK_CURRENTS, its grid's address in its first 4 bytes, SqueakCurrents());
-        const byte SqueakCurrentsEntry = 0xF3;
+        const byte SqueakCurrentsEntry = KatAMExpansionCode.Entries.Currents;
         // (a room's walk-once blocks: squeak/gimmicks.c's GIMMICK_CRUMBLES, their list's address in its first 4 bytes, SqueakCrumbles());
-        const byte SqueakCrumblesEntry = 0xF4;
+        const byte SqueakCrumblesEntry = KatAMExpansionCode.Entries.Crumbles;
         // (a room's cells only Fire burns: squeak/gimmicks.c's GIMMICK_BURNS, their list's address in its first 4 bytes, SqueakBurns());
-        const byte SqueakBurnsEntry = 0xF8;
+        const byte SqueakBurnsEntry = KatAMExpansionCode.Entries.Burns;
         // (the finale's way on by itself: squeak/gimmicks.c's GIMMICK_PHASE_WARP, SqueakPhaseWarps);
-        const byte SqueakPhaseWarpEntry = 0xF5;
+        const byte SqueakPhaseWarpEntry = KatAMExpansionCode.Entries.PhaseWarp;
         // (a chest the chase brings: at its template's spot, its item, number, mark (unk16), half flag and type: squeak/gimmicks.c's GIMMICK_CHASE_CHEST);
-        const byte SqueakChaseChestEntry = 0xF6;
+        const byte SqueakChaseChestEntry = KatAMExpansionCode.Entries.ChaseChest;
         // (a room's candles' light: squeak/gimmicks.c's GIMMICK_CANDLE_LIGHT);
-        const byte SqueakCandleLightEntry = 0xF7;
+        const byte SqueakCandleLightEntry = KatAMExpansionCode.Entries.CandleLight;
         // (a fuse lit from the side, its wick: squeak/gimmicks.c's GIMMICK_FUSE_WICK);
-        const byte SqueakFuseWickEntry = 0xF9;
+        const byte SqueakFuseWickEntry = KatAMExpansionCode.Entries.FuseWick;
         internal sealed record SqueakChase(byte Key, List<(int x, int y)> Walls, List<(int x, int y, byte character, byte variant)> Spawns,
                                            List<byte[]> Chests = null);
-        static void AddChaseEntries(List<byte> list, SqueakChase chase, int firstIndex) {
-            int index = firstIndex;
-            list[1] = chase.Key;
-            void Add(byte type, int x, int y, params byte[] par) {
-                if (index >= SqueakMailGimmicks || list[0] == 0xFF) return;
-                byte[] entry = new byte[24];
-                entry[0] = type;
-                entry[1] = (byte)index++;
-                WriteShort(entry, 2, x);
-                WriteShort(entry, 4, y);
-                par.CopyTo(entry, 6);
-                list.AddRange(entry);
-                list[0]++;
-            }
-            foreach ((int x, int y) in chase.Walls) Add(SqueakChaseWall, x, y);
-            foreach ((int x, int y, byte character, byte variant) in chase.Spawns) Add(SqueakChaseSpawnEntry, x, y, character, variant);
-            foreach (byte[] chest in chase.Chests ?? new List<byte[]>())
-                Add(SqueakChaseChestEntry, ReadShort(chest, 6), ReadShort(chest, 8), chest[14], chest[0x12], chest[0x16], chest[0x17], chest[0x15], chest[0xC]);
-        }
         // (the Squeaks the chases bring: the Squeakers, Spinni, Doc, Storo; at most this many in a room, KatAM's 32 spawned templates);
         static readonly HashSet<int> SqueakChaseIds = new HashSet<int> { 0x40, 0x42, 0x43, 0x44 };
         const int SqueakChaseSpawnsMax = 6;
@@ -2774,7 +2835,7 @@ namespace KatAMRandomizer {
             Dictionary<(int x, int y), int> ways = new Dictionary<(int, int), int>();
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
-                    if ((map.Collision(6, x, y) >> 16 & 0xFF) is uint id and >= 0x81 and <= 0x8F) ways[(x, y)] = (int)(id & 0xF);
+                    if (map.Front(x, y).Id is int id and >= 0x81 and <= 0x8F) ways[(x, y)] = id & 0xF;
             if (!ways.Any(w => w.Value is 1 or 2 or 4)) return null;
             (int x, int y) light = ways.First(w => w.Value is 1 or 2 or 4).Key;
             (int dx, int dy)[] steps = { (1, 0), (-1, 0), (0, 1), (0, -1) };
@@ -3022,7 +3083,7 @@ namespace KatAMRandomizer {
                 navigationRoutes = Entry("gUnk_08D63C28", Props(0x3C9, 17));                                  // Its 4 generic route lists;
             int noTypes = Allocate(ref here, 4, 4), squeakTaken = 0, squeakChests = 0, squeakCannons = 0, squeakSwitches = 0;
             List<int> vitalityChests = new List<int>();
-            // (the chases' chests, by room: AddChaseEntries() makes them the chase's; the map viewer's block lists them, "CC" below);
+            // (the chases' chests, by room: SqueakEntryList.AddChase() makes them the chase's; the map viewer's block lists them, "CC" below);
             List<(int room, byte[] chest)> chaseChestsPlaced = new List<(int, byte[])>();
             // (per room its gimmicks' list for their task, squeak/gimmicks.c's gSqueakGimmickRooms: 0 none);
             int[] gimmickLists = new int[files.Count];
@@ -3109,9 +3170,12 @@ namespace KatAMRandomizer {
                 int[] widthOf = new int[files.Count], heightOf = new int[files.Count];
                 List<SqueakPlanRoom> planRooms = new List<SqueakPlanRoom>();
                 Dictionary<string, SqueakTileset> frontOf = new Dictionary<string, SqueakTileset>();
+                // (each room read once, SqueakRoom: the planner, the tiles' jobs and the writer below read the same);
+                SqueakRoom[] roomsOf = new SqueakRoom[files.Count];
                 for (int i = 0; i < files.Count; i++) {
                     ReportEach(0.00, 0.045, i, files.Count, "Reading Squeak Squad's rooms");
-                    SqueakMap map = new SqueakMap(SqueakUnpack(SqueakFileAnyCase(squeak, files[i].Map)));
+                    roomsOf[i] = SqueakRoom.Load(squeak, files[i]);
+                    SqueakMap map = roomsOf[i].Map;
                     roomOf[(files[i].Area, files[i].Stage, files[i].Index)] = i;
                     doorsOf[i] = map.Doors();
                     starsOf[i] = map.Gimmicks().Where(g => g.Type == SqueakWarpStar).ToList();
@@ -3120,7 +3184,7 @@ namespace KatAMRandomizer {
                     (bool midboss, bool boss) = SqueakFights(squeak, files[i]);
                     planRooms.Add(new SqueakPlanRoom {
                         Index = i, Room = SqueakFirstRoom + i, Area = files[i].Area, Stage = files[i].Stage, Number = files[i].Index,
-                        Width = map.Width, Height = map.Height, Collision = SqueakPlanCollision(map), Doors = doorsOf[i],
+                        Width = map.Width, Height = map.Height, Collision = SqueakPlanCollision(roomsOf[i]), Doors = doorsOf[i],
                         Midboss = midboss, Boss = boss, Shut = SqueakShutCells(map),
                         Transports = map.Gimmicks().Where(g => g.Type is SqueakWarpStar or SqueakTurnCannon or SqueakFuseCannon).Select(g => (g.X / 16, g.Y / 16)).ToList(),
                         Switches = map.Gimmicks().Where(g => g.Type == SqueakSwitchGimmick).Select(g => (g.X / 16, g.Y / 16)).ToList(),
@@ -3157,7 +3221,7 @@ namespace KatAMRandomizer {
                             if (leg.Room - SqueakFirstRoom is int crossed && crossed >= 0 && crossed < planRooms.Count && crossed != landed) planRooms[crossed].Crossed = true;
                     }
                 foreach (SqueakPlanRoom plan in planRooms) {
-                    SqueakMap map = new SqueakMap(SqueakUnpack(SqueakFileAnyCase(squeak, files[plan.Index].Map)));
+                    SqueakMap map = roomsOf[plan.Index].Map;
                     foreach (SqueakGimmick g in map.Gimmicks().Where(g => g.Type == SqueakFuseCannon))
                         if (SqueakFuse(map) is SqueakFuseLine fuse && roomOf.TryGetValue((files[plan.Index].Area, files[plan.Index].Stage, (sbyte)(g.Word(0) & 0xFF) + 1), out int to)
                             && doorsOf[to].FirstOrDefault(d => d.Number == g.Word(0) >> 8) is SqueakDoor landing)
@@ -3199,18 +3263,11 @@ namespace KatAMRandomizer {
                         } else {
                             int i = job - viewFiles.Count, room = SqueakFirstRoom + i;
                             SqueakRoomFiles f = files[i];
-                            SqueakMap map = new SqueakMap(SqueakUnpack(SqueakFileAnyCase(squeak, f.Map)));
-                            map.FireSources = SqueakFireSources(squeak, f, map);
                             // (one too big is turned down below);
-                            if (map.Width * map.Height <= BigRoomBlocks) {
+                            if (roomsOf[i].Map.Width * roomsOf[i].Map.Height <= BigRoomBlocks) {
                                 SqueakTileset front = SqueakRoomTileset(squeak, f.Front, f), main = SqueakRoomTileset(squeak, f.Main, f);
                                 main?.Cycle(f.Palette == null ? null : SqueakPaletteCycles(SqueakFileAnyCase(squeak, f.Palette)));
-                                var cells = SqueakRoomCollision(map);
-                                List<(int x, int y)> digs = SqueakDigCells(map, cells.collision);
-                                SqueakMap drawn = SqueakNoShell(f, SqueakGoalDoorways(SqueakNests(map, squeakLairs.Where(l => l.FromRoom == room).Select(l => (l.FromX, l.FromY)), squeakLairs.Any(l => l.Room == room))));
-                                foregrounds[i] = ConvertSqueakForeground(drawn, front, main, ForegroundTiles, cells.blocks.Concat(SqueakRopeCells(map)).ToList(),
-                                                                         SqueakSigns(map), cells.chains.Union(cells.burnt).ToHashSet(), cells.chains,
-                                                                         SqueakTunnelLooksOf(map, SqueakTunnels(map, digs, SqueakCloudCells(squeak, f, map, cells.collision))));
+                                foregrounds[i] = SqueakRoomForeground(roomsOf[i], SqueakDrawn(roomsOf[i], room, squeakLairs), front, main);
                             }
                         }
                         lock (foregrounds) {
@@ -3236,8 +3293,8 @@ namespace KatAMRandomizer {
                     ReportEach(0.78, 0.85, i, files.Count, "Writing Squeak Squad's rooms");
                     SqueakRoomFiles f = files[i];
                     int room = SqueakFirstRoom + i;
-                    SqueakMap map = new SqueakMap(SqueakUnpack(SqueakFileAnyCase(squeak, f.Map)));
-                    map.FireSources = SqueakFireSources(squeak, f, map);
+                    SqueakRoom facts = roomsOf[i];
+                    SqueakMap map = facts.Map;
                     if ((f.Area, f.Stage) != musicStage) {
                         musicStage = (f.Area, f.Stage);
                         lastMusic = SqueakStageMusic(squeak, files, f.Area, f.Stage);
@@ -3248,10 +3305,14 @@ namespace KatAMRandomizer {
                     int width = map.Width, height = map.Height;
                     if (width * height > BigRoomBlocks) return $"Squeak Squad's room {f.Area}-{f.Stage}-{f.Index} is bigger than KatAM can hold.";
 
-                    // Collision; the star blocks (and what they leave: air, water in water);
-                    (byte[] collision, List<(int x, int y)> blocks, List<byte> leaves, List<byte> blockValues, HashSet<(int x, int y)> chains, HashSet<(int x, int y)> burnt) = SqueakRoomCollision(map);
+                    /* Collision; the star blocks (and what they leave: air, water in water): the room's (SqueakRoom.Cells), its collision and
+                     * what its blocks leave copied, its doors written into them below; */
+                    byte[] collision = (byte[])facts.Cells.Collision.Clone();
+                    List<(int x, int y)> blocks = facts.Cells.Blocks;
+                    List<byte> leaves = new List<byte>(facts.Cells.Leaves), blockValues = facts.Cells.Values;
+                    HashSet<(int x, int y)> chains = facts.Cells.Chains, burnt = facts.Cells.Burnt;
                     // (Animal's dig cells, SqueakDigCells(): drawn bare after the blocks and the ropes, their records apart);
-                    List<(int x, int y)> digCells = SqueakDigCells(map, collision);
+                    List<(int x, int y)> digCells = facts.Digs;
 
                     /* Doors (SqueakMap.Doors()): each way to another of the stage's rooms, entered with Up, Kirby landing on the door it
                      * names there (the cell he stands in), facing the room's middle: its cell KatAM's door (0xFF, 0xFD in water; in a
@@ -3318,15 +3379,11 @@ namespace KatAMRandomizer {
                         if (!doorPlaces.Contains((door.Room, door.DestX, door.DestY))) doorPlaces.Add((door.Room, door.DestX, door.DestY));
                     }
 
-                    // Foreground: its tiles, palettes and tilemap (a nest, the DS's own, on each DS door into a Squeak Lair, and no black
-                    // doorway in a lair: SqueakNests(); no goal door's wide doorway: SqueakGoalDoorways());
-                    SqueakMap drawn = SqueakNoShell(f, SqueakGoalDoorways(SqueakNests(map, squeakLairs.Where(l => l.FromRoom == room).Select(l => (l.FromX, l.FromY)), lairHere != null)));
+                    // Foreground: its tiles, palettes and tilemap, from its drawn map (SqueakDrawn()), the tiles' job's (or made here);
                     // (the cut ropes' cells drawn bare too, after the blocks: SqueakRopeCells());
-                    List<(int x, int y)> ropeCells = SqueakRopeCells(map);
-                    List<SqueakTunnel> tunnels = SqueakTunnels(map, digCells, SqueakCloudCells(squeak, f, map, collision));
-                    SqueakForeground foreground = foregrounds[i] ?? ConvertSqueakForeground(drawn, front, main, ForegroundTiles, blocks.Concat(ropeCells).ToList(),
-                                                                                           SqueakSigns(map), chains.Union(burnt).ToHashSet(), chains,
-                                                                                           SqueakTunnelLooksOf(map, tunnels));
+                    List<(int x, int y)> ropeCells = facts.Ropes;
+                    List<SqueakTunnel> tunnels = facts.Tunnels;
+                    SqueakForeground foreground = foregrounds[i] ?? SqueakRoomForeground(facts, SqueakDrawn(facts, room, squeakLairs), front, main);
                     foregrounds[i] = null;      // (written: its memory let go);
                     (int info, int palette, int tilemapEntry) = WriteSqueakForeground(rom, foreground, room, paletteCycles, ref here);
 
@@ -3382,13 +3439,13 @@ namespace KatAMRandomizer {
                     for (int r = 0; r < ropeCells.Count; r++) {
                         (int x, int y) = ropeCells[r];
                         byte value = collision[y * width + x];
-                        bool wall = value == KatAMSolid && (map.Collision(6, x, y) >> 24) == 0x38
+                        bool wall = value == KatAMSolid && map.Front(x, y).Family == SqueakWord.RopeFamily
                                     && ropeCells.Contains((x, y - 1)) && ropeCells.Contains((x, y + 1));
                         if (wall) value = collision[y * width + x] = KatAMLadder;
                         if (value is not (KatAMLadder or KatAMLadderTop)) continue;
                         specials.AddRange(new byte[] { 1, value, (byte)x, (byte)y, 0x12, 0, 0xFF, 0xFF });
                         foreach (ushort e in foreground.Bare[blocks.Count + r]) specials.AddRange(BitConverter.GetBytes(e));
-                        specials.AddRange(new byte[] { wall ? KatAMSolid : map.Collision(7, x, y) >> 30 == 1 ? KatAMWater : KatAMAir, 0xFF });
+                        specials.AddRange(new byte[] { wall ? KatAMSolid : map.Main(x, y).Water ? KatAMWater : KatAMAir, 0xFF });
                     }
                     /* (a Mirra's door, a shortcut (PlanSqueakLevels()): its cell as it is until the Mirra breaks, which applies its block record, making
                      * it the door, its look its own; then its record, as KatAM's Mirras': the Mirra stands on a floor that can't break, so
@@ -3415,7 +3472,7 @@ namespace KatAMRandomizer {
                         Dictionary<string, int> setOf = new Dictionary<string, int>();
                         for (int t = 0; t < tunnels.Count; t++) {
                             SqueakTunnel tunnel = tunnels[t];
-                            byte after = map.Collision(7, tunnel.X, tunnel.Y) >> 30 == 1 ? KatAMWater : KatAMAir;
+                            byte after = map.Main(tunnel.X, tunnel.Y).Water ? KatAMWater : KatAMAir;
                             ushort Quarter(int mask, int q) => foreground.Bare[blocks.Count + ropeCells.Count + t * SqueakTunnelPictures + mask][q];
                             ushort[] set = new ushort[16];
                             for (int q = 0; q < 4; q++)
@@ -3461,9 +3518,9 @@ namespace KatAMRandomizer {
                     // (its world's shard, + 1, if it's the world's boss room: KatAM's 8, one a world, the randomizer's option shuffling them);
                     byte bossShard = bossRooms.TryGetValue(SqueakFirstRoom + i, out int bossWorld) ? (byte)bossWorld : (byte)0;
                     Dictionary<int, byte[]> heldChests = new Dictionary<int, byte[]>();
-                    // (its chase's chests, if its stage has a chase: SqueakObjects() keeps them for it, AddChaseEntries());
+                    // (its chase's chests, if its stage has a chase: SqueakObjects() keeps them for it, SqueakEntryList.AddChase());
                     List<byte[]> chaseChests = chaseKeys.ContainsKey((f.Area, f.Stage)) ? new List<byte[]>() : null;
-                    (List<byte[]> templates, List<byte> types) = SqueakObjects(squeak, f, map, collision, arenas, doorCells, bossShard, ref squeakTaken, ref squeakChests,
+                    (List<byte[]> templates, List<byte> types) = SqueakObjects(squeak, facts, collision, arenas, doorCells, bossShard, ref squeakTaken, ref squeakChests,
                                                                                     vitalityChests, sprayCans, mapChests, heldChests, lairHere, chaseChests);
                     // (the dark star's route, where it is: the room's own, as the DS's, squeak/dark_star.c);
                     if (templates.Any(t => t[12] == SqueakID && t[14] == SqueakDarkStarCharacter)) darkStarRoutes[i] = SqueakDarkStarRoute(rom, map, ref here);
@@ -3500,15 +3557,24 @@ namespace KatAMRandomizer {
                     }
                     // (and its cells only Fire burns: SqueakBurns());
                     int burnsAt = 0;
-                    if (SqueakBurns(map) is byte[] burnList) {
+                    if (SqueakBurns(facts.Cells) is byte[] burnList) {
                         burnsAt = Allocate(ref here, burnList.Length, 4);
                         burnList.CopyTo(rom, burnsAt);
                     }
-                    if (SqueakGimmickList(gimmicks, chains, arenas && (fightMidboss || fightBoss), map.Height * 16, chase,
-                                          planned[i].Where(d => d.Shut).Select(d => (d.X, d.Y)).ToList(),
-                                          currentsAt != 0 ? currentsAt + 0x08000000 : 0, crumblesAt != 0 ? crumblesAt + 0x08000000 : 0,
-                                          SqueakPhaseWarps.Where(w => w.Room == room), burnsAt != 0 ? burnsAt + 0x08000000 : 0,
-                                          fuse != null && fuse.Side ? (fuse.Light.x * 16 + 8, fuse.Light.y * 16 + 8) : null) is byte[] gimmickList) {
+                    // (its list for squeak/gimmicks.c's task: its gimmicks, then its chase, its lair's ways out shut till its mini-boss is
+                    // beaten, its currents, walk-once blocks, cells only Fire burns, the finale's ways on, its fuse's wick, its candles' light);
+                    SqueakEntryList entries = SqueakGimmickEntries(gimmicks, chains, arenas && (fightMidboss || fightBoss), map.Height * 16);
+                    if (chase != null) entries.AddChase(chase);
+                    foreach (Door shut in planned[i].Where(d => d.Shut)) entries.Add(SqueakLairExitEntry, shut.X * 16, shut.Y * 16);
+                    if (currentsAt != 0) entries.Add(SqueakCurrentsEntry, 0, 0, SqueakPointer(currentsAt));
+                    if (crumblesAt != 0) entries.Add(SqueakCrumblesEntry, 0, 0, SqueakPointer(crumblesAt));
+                    if (burnsAt != 0) entries.Add(SqueakBurnsEntry, 0, 0, SqueakPointer(burnsAt));
+                    foreach (SqueakPhaseWarp warp in SqueakPhaseWarps.Where(w => w.Room == room))
+                        entries.Add(SqueakPhaseWarpEntry, warp.X * 16 + 8, warp.Y * 16 + 8, (byte)warp.ToRoom, (byte)(warp.ToRoom >> 8), (byte)warp.ToX, (byte)warp.ToY,
+                                    (byte)(warp.AfterFight ? 1 : 0));
+                    if (fuse != null && fuse.Side) entries.Add(SqueakFuseWickEntry, fuse.Light.x * 16 + 8, fuse.Light.y * 16 + 8);
+                    if (gimmicks.Any(g => g.Type == SqueakCandleGimmick)) entries.Add(SqueakCandleLightEntry, 0, 0);
+                    if (entries.ToArray() is byte[] gimmickList) {
                         gimmickLists[i] = Allocate(ref here, gimmickList.Length, 4);
                         gimmickList.CopyTo(rom, gimmickLists[i]);
                     }
