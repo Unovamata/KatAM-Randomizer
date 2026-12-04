@@ -52,7 +52,7 @@
  *   1.0 ahead and 4.0 up, 0.1 gravity (0x02124B9C), bouncing off the floor at 4.0 up and off walls turned round (0x02124A7C; sound
  *   0x7D each), a bigger shake (4, 15: KatAM's longest timed one) and his own colors back (0x02075FF4's "enemy/dancho00": the dark
  *   one's gone, Daroach's palette). DEFEAT_END frames on (+0x90) the stage moves on (0x020B3CE4): here he's gone, and the room's
- *   way on (squeak/gimmicks.c's PhaseWarp, waiting for him) takes the Kirbys to the dark star's chase. Daroach's own defeat (his
+ *   way on (squeak/logic.c's PhaseWarp, waiting for him) takes the Kirbys to the dark star's chase. Daroach's own defeat (his
  *   stage's: a fanfare, the boss's shard) is KatAM's mini-boss defeat, as the other bosses'.
  * His hurt flash: the DS's (Hit(): enemy/dan_dmg's palettes, KatAMExpansionSqueak.cs's DamagePalette, squeak.c's SqueakDamageColors).
  * His sounds: Squeak Squad's (SqueakSfx). Not ported: the screen's shakes in his fight, the wand's rest (0x021249E8: once back in a cell of the stage's kind 4, it hangs there and flies off), touching an

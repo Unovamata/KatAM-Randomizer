@@ -19,6 +19,7 @@
 #include "data.h"
 #include "main.h"
 #include "constants/object_types.h"
+#include "tasks.h"
 
 struct NidlFinale {
     u16 orbRoom;        // the Power Orb's room;
@@ -106,14 +107,11 @@ bool32 NidlFinaleAllAboard(struct Object *star, u8 aboard) {
 bool32 NidlFinaleStarSpot(u16 room, s32 *x, s32 *y) {
     struct Task *t = &gTasks[0];
     u8 n;
+    struct Object *obj;
 
     if (!gNidlFinale.orbRoom || room != gNidlFinale.orbRoom) return FALSE;
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        struct Object *obj;
-
-        t = (struct Task *)(IWRAM_START + t->next);
-        obj = TaskGetStructPtr(t);
-        if (obj->base.header.kind != 1 || obj->type != OBJ_WARP_STAR || obj->base.roomId != room || (obj->base.flags & 0x1000)) continue;
+    FOR_EACH_OBJECT_IN(t, n, obj, room) {
+        if (obj->type != OBJ_WARP_STAR) continue;
         *x = obj->base.x;
         *y = obj->base.y;
         return TRUE;
@@ -282,8 +280,7 @@ void NidlCloudsStart(u16 room) {
     u8 n;
 
     if (gNidlFinale.rideRoom && room == gNidlFinale.rideRoom) {
-        for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-            t = (struct Task *)(IWRAM_START + t->next);
+        FOR_EACH_TASK(t, n) {
             if (t->main == DriftMain) break;
         }
         if (t->main != DriftMain) t = TaskCreate(DriftMain, sizeof(struct Drift), CLOUD_PRIORITY, TASK_USE_IWRAM, NULL);
@@ -291,8 +288,7 @@ void NidlCloudsStart(u16 room) {
         return;
     }
     if (!gNidlFinale.orbRoom || room != gNidlFinale.orbRoom) return;
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == CloudsMain) break;
     }
     if (t->main != CloudsMain) t = TaskCreate(CloudsMain, sizeof(struct Clouds), CLOUD_PRIORITY, TASK_USE_IWRAM, NULL);

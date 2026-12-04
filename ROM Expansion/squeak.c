@@ -7,6 +7,7 @@
 #include "code_0806F780.h"
 #include "malloc_vram.h"
 #include "constants/songs.h"
+#include "tasks.h"
 
 void NidlDestroy(struct Task *task);
 
@@ -261,7 +262,7 @@ u32 SqueakAnimFor(struct Object *obj) {
             return gSqueakData.enemies[s->enemy].animId | DaroachThingLook(s) << 16;
         return gSqueakData.enemies[s->enemy].animId | obj->unk83 << 16;
     }
-    // (a Squeak Squad room's gimmicks on the hammer peg's type: its switches, shutters: squeak/gimmicks.c);
+    // (a Squeak Squad room's gimmicks on the hammer peg's type: its switches, shutters: squeak/props.c);
     if (obj->type == OBJ_HAMMER_PEG && (gimmick = SqueakGimmickAnim(obj)) != 0) return gimmick;
     info = &gUnk_08351648[obj->type].unk14[obj->unk83];
     return info->animId | info->variant << 16;
@@ -884,7 +885,7 @@ void SqueakMove(struct SqueakObject *s) {
     }
     if (!(base->flags & 0x100)) {
         sub_0809D8C8(base);
-        // (the moving platforms and thunder clouds are floors too: squeak/gimmicks.c, SqueakPlatformLanding());
+        // (the moving platforms and thunder clouds are floors too: squeak/platforms.c, SqueakPlatformLanding());
         if (s->vy <= 0 && !(base->unk62 & 4) && SqueakPlatformLanding(base, base->unk4C)) s->vy = 0;
         if (SqueakHeldInRoom(s)) SqueakHoldAcross(base);
     } else {
@@ -1153,21 +1154,20 @@ static struct SqueakFx *SqueakEffectAt(struct SqueakObject *s, u8 effect, s32 x,
     return SqueakEffectAtIn(s->obj.base.roomId, effect, x, y, left);
 }
 
-// SqueakEffectInRoom(); An effect at (x, y) (KatAM's units) in a room, facing right, owned by nothing (a gimmick's: squeak/gimmicks.c);
+// SqueakEffectInRoom(); An effect at (x, y) (KatAM's units) in a room, facing right, owned by nothing (a gimmick's: squeak/logic.c);
 void SqueakEffectInRoom(u16 roomId, u8 effect, s32 x, s32 y) {
     SqueakEffectAtIn(roomId, effect, x, y, FALSE);
 }
 
 /* SqueakDriftInRoom(); An effect at (x, y) in a room moving (dx, dy) a frame (KatAM's units), owned by nothing (gimmick 0x18's streaks:
- * squeak/gimmicks.c's Streaks): it ends once it's been on the screen (SQUEAK_DRIFT_MARGIN pixels round it) and left it, or after
+ * squeak/logic.c's Streaks): it ends once it's been on the screen (SQUEAK_DRIFT_MARGIN pixels round it) and left it, or after
  * SQUEAK_DRIFT_LIFE frames; */
 // (the drifting ones there are: the tasks walked, only as one's made, every few frames; the code has no RAM of its own to count in);
 static u8 SqueakDrifts(void) {
     struct Task *t = &gTasks[0];
     u8 n, count = 0;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        t = (struct Task *)(IWRAM_START + t->next);
+    FOR_EACH_TASK(t, n) {
         if (t->main == SqueakFxMain && ((struct SqueakFx *)TaskGetStructPtr(t))->drift) count++;
     }
     return count;
@@ -1457,15 +1457,10 @@ struct Kirby *SqueakTouchingKirby(struct SqueakObject *s) {
 bool32 SqueakBossAlive(u16 room) {
     struct Task *t = &gTasks[0];
     u8 n;
+    struct Object *other;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        struct Object *other;
-
-        t = (struct Task *)(IWRAM_START + t->next);
-        other = TaskGetStructPtr(t);
-        if (other->base.header.kind != 1 || !ObjType38To52(other) || !SqueakIsMidboss(other)) continue;
-        if (other->base.roomId == room && !(other->base.flags & 0x1000) && other->objTemplate && SqueakBossShard(other)) return TRUE;
-    }
+    FOR_EACH_OBJECT_IN(t, n, other, room)
+        if (ObjType38To52(other) && SqueakIsMidboss(other) && other->objTemplate && SqueakBossShard(other)) return TRUE;
     return FALSE;
 }
 
@@ -1659,7 +1654,7 @@ void *CreateSqueakMidboss(struct ObjectTemplate *template, u8 playerId) {
     s->obj.base.unkC |= 1;
     s->obj.base.flags |= 0x2000000 | 0x200 | 0x200000;
     s->obj.base.unk5C = (s->obj.base.unk5C & ~7) | 3 | 0xA0;
-    s->obj.base.sprite.unk14 = 0x6C0;
+    s->obj.base.sprite.unk14 = MIDBOSS_DEPTH;
     NidlFaceKirby(&s->obj);
     SqueakStart(&s->obj);
     return s;
@@ -1762,15 +1757,10 @@ static void SqueakCameraHoldMain(void) {
 static bool32 SqueakArenaInRoom(u16 room) {
     struct Task *t = &gTasks[0];
     u8 n;
+    struct Object *other;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        struct Object *other;
-
-        t = (struct Task *)(IWRAM_START + t->next);
-        other = TaskGetStructPtr(t);
-        if (other->base.header.kind == 1 && other->type == OBJ_EMPTY_31 && other->base.roomId == room && !(other->base.flags & 0x1000))
-            return TRUE;
-    }
+    FOR_EACH_OBJECT_IN(t, n, other, room)
+        if (other->type == OBJ_EMPTY_31) return TRUE;
     return FALSE;
 }
 

@@ -41,6 +41,7 @@
  * (flag 0x200000: anims 18-23, 0x020EA2EC-0x020EAC30), Kirby carrying the stage's chest (0x020A2BF8: the stage's mode 2, all chase
  * Kirby), Squeak Squad's chests' carried look (0x0209FFC0's animations: KatAM's chests have one). */
 #include "../squeak.h"
+#include "../tasks.h"
 #include "chest.h"
 #include "random.h"
 #include "constants/object_types.h"
@@ -247,22 +248,18 @@ static void ChestDropped(struct Object *obj) {
     obj->base.y += obj->unkA0;
 }
 
-// ChestOpenable(); Closed (unk83 0, or 2: a 0x63 one) and itself (not held nor falling), in the Squeaker's room, and seen (not a
-// boss's or an enemy's waiting: chest.c, flag 0x400);
-static bool32 ChestClosed(struct SqueakObject *s, struct Object *obj) {
-    return IsChest(obj) && obj->base.roomId == s->obj.base.roomId && !(obj->base.flags & (0x1000 | 0x400)) && !(obj->unk83 & 1);
-}
+/* ClosedChest(); A task's chest if it's closed (unk83 0, or 2: a 0x63 one) and itself (not held nor falling), in the Squeaker's
+ * room, and seen (not a boss's or an enemy's waiting: chest.c, flag 0x400); NULL: not one. The Squeaks look for a chest every frame
+ * (SqueakNearestChest(), SqueakTouchedChest()) along the task list's links (tasks.h), not its 128 slots: each of a hideout's six
+ * walking all 128 took a sixth of the frame and halved the game's speed there (the owner: "an unbearable amount of lag" in the Squeak
+ * hideouts); */
+static struct Object *ClosedChest(struct SqueakObject *s, struct Task *t) {
+    struct Object *obj;
 
-/* NextObject(); The next live object after `*t` (from the task list's head, gTasks[0]), along the list's links as KatAM runs them
- * (PlatformCarryObjects() too), not the 128 slots: the Squeaks look for a chest every frame (SqueakNearestChest(),
- * SqueakTouchedChest()), and each of a hideout's six walking all 128 took a sixth of the frame and halved the game's speed there
- * (the owner: "an unbearable amount of lag" in the Squeak hideouts); `*n` counts the steps (a broken link can't loop); */
-static struct Object *NextObject(struct Task **t, u8 *n) {
-    while (*n < MAX_TASK_NUM && (*t)->next) {
-        *t = (struct Task *)(IWRAM_START + (*t)->next);
-        (*n)++;
-        if ((*t)->main == ObjectMain) return TaskGetStructPtr(*t);
-    }
+    if (t->main != ObjectMain) return NULL;
+    obj = TaskGetStructPtr(t);
+    if (IsChest(obj) && obj->base.roomId == s->obj.base.roomId && !(obj->base.flags & (0x1000 | 0x400)) && !(obj->unk83 & 1))
+        return obj;
     return NULL;
 }
 
@@ -281,11 +278,11 @@ struct Chest *SqueakNearestChest(struct SqueakObject *s, bool8 *any) {
         *any = TRUE;
         return NULL;
     }
-    for (t = &gTasks[0], n = 0; (obj = NextObject(&t, &n)) != NULL;) {
+    FOR_EACH_TASK(t, n) {
         s32 dx, dy;
         u32 d;
 
-        if (!ChestClosed(s, obj)) continue;
+        if ((obj = ClosedChest(s, t)) == NULL) continue;
         *any = TRUE;
         if (((struct Chest *)obj)->unkDC) continue;
         dx = (obj->base.x - s->obj.base.x) >> 8;
@@ -337,8 +334,8 @@ struct Chest *SqueakTouchedChest(struct SqueakObject *s) {
 
     if (s->chase) return NULL;
     HitBox(&s->obj.base, r);
-    for (t = &gTasks[0], n = 0; (obj = NextObject(&t, &n)) != NULL;) {
-        if (!ChestClosed(s, obj) || ((struct Chest *)obj)->unkDC) continue;
+    FOR_EACH_TASK(t, n) {
+        if ((obj = ClosedChest(s, t)) == NULL || ((struct Chest *)obj)->unkDC) continue;
         if (r[2] > obj->base.x + obj->base.unk3C * 0x100 && r[0] < obj->base.x + obj->base.unk3E * 0x100
             && r[3] > obj->base.y + obj->base.unk3D * 0x100 && r[1] < obj->base.y + obj->base.unk3F * 0x100)
             return (struct Chest *)obj;

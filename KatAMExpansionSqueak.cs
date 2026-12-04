@@ -158,7 +158,7 @@ namespace KatAMRandomizer {
          * parts' animations then among those kept, renumbered; those with a part not kept left out, the others renumbered: Meta Knight's),
          * else dropped; */
         /* SqueakRolled(); The character with an animation more: its cell `cell` turned a step of 1/`steps` turn further each step (the
-         * rolling boulder's roll: the DS turns its one frame, `yakumono/ball_rock`'s animation 0, as its body rolls; squeak/gimmicks.c
+         * rolling boulder's roll: the DS turns its one frame, `yakumono/ball_rock`'s animation 0, as its body rolls; squeak/props.c
          * picks the step by how far it rolled), each turned copy a cell of its own drawn turned (SqueakCanvas()); */
         static SqueakCharacter SqueakRolled(SqueakCharacter character, int cell, int steps) {
             List<SqueakStep> roll = new List<SqueakStep>();
@@ -192,7 +192,7 @@ namespace KatAMRandomizer {
         }
 
         /* SqueakFlattenComposites(); The character's composite animations (.mca) as plain ones, after its own (anim count + k: its composite
-         * k), for a gimmick's one sprite (squeak/gimmicks.c plays plain animations only): frame by frame, each composition's parts at
+         * k), for a gimmick's one sprite (squeak/props.c plays plain animations only): frame by frame, each composition's parts at
          * their time (an absolute part the frames since the composite started, else since its step did; its animation looped, or held
          * on its last step), their cells' pieces in one cell (the first part's first: on top, as the DS draws them), moved by the part's
          * offset and its step's, the same parts' cells in a row one step. Cells' own tiles must start on 4-tile bounds (the pieces count
@@ -874,10 +874,10 @@ namespace KatAMRandomizer {
             new SqueakEffect(11, "enemy/doc_at1", 18),
             new SqueakEffect(12, "enemy/doc_at1", 26),
             new SqueakEffect(13, YadgaineShellFile, 0),     // Yadgaine's shell (the stage's: SqueakShell);
-            // Gimmick 0x19's (squeak/gimmicks.c's Emitter): its look 1, a lava spark (the volcano's lava), 0 a water bubble;
+            // Gimmick 0x19's (squeak/logic.c's Emitter): its look 1, a lava spark (the volcano's lava), 0 a water bubble;
             new SqueakEffect(14, "yakumono/spark", 0),
             new SqueakEffect(15, "yakumono/bubble", 0),
-            // Gimmick 0x18's (squeak/gimmicks.c's Streaks): its look 0, the wind streaks' 3 animations, 1 the snowflakes' 2;
+            // Gimmick 0x18's (squeak/logic.c's Streaks): its look 0, the wind streaks' 3 animations, 1 the snowflakes' 2;
             new SqueakEffect(16, "yakumono/stream", 0),
             new SqueakEffect(17, "yakumono/stream", 1),
             new SqueakEffect(18, "yakumono/stream", 2),
@@ -1199,7 +1199,7 @@ namespace KatAMRandomizer {
          * big platinum chests from the ROM and use KatAM's small chests instead."); */
         const int SqueakSwitch = 69, HammerPegTiles = 4;
         /* The shutters' (squeak.h's SQUEAK_SHUTTER on: gimmick 2's looks, 0x02227EA4, turned as the DS turns them; their objects take
-         * VRAM of their own, squeak/gimmicks.c); */
+         * VRAM of their own, squeak/props.c); */
         const int SqueakShutter = 70, SqueakShutter90 = 71, SqueakShutter270 = 72, SqueakNeedle = 73, SqueakNeedle180 = 74;
         // (the fire columns', squeak.h's SQUEAK_FIRE on: gimmick 7's looks, 0x02227B30, turned as the DS turns them);
         const int SqueakFireColumn = 75, SqueakFire180 = 76, SqueakFire270 = 77, SqueakFire90 = 78;
@@ -1209,9 +1209,9 @@ namespace KatAMRandomizer {
         /* The Squeak Squad ability room's pedestals (squeak.h's SQUEAK_PEDESTAL and SQUEAK_PEDESTAL_ICON: item/copy, the pedestal item's
          * 0x0203A8A0, its animation per ability the table at 0x021582D8's; SqueakPedestalAnims: abilities 1-26's, the room's): the stand
          * and the pieces in its palette (the DS's 0), and the icon's other pieces (palettes 1-3: one each, more colors than one of
-         * KatAM's palettes holds), drawn by a sprite of their own over it (squeak/gimmicks.c's SqueakCreatePedestal); */
+         * KatAM's palettes holds), drawn by a sprite of their own over it (squeak/pedestals.c's SqueakCreatePedestal); */
         internal const int SqueakPedestalLook = 92, SqueakPedestalIconLook = 93, SqueakIceFloorLook = 94, SqueakScrollIconLook = 95;
-        /* The grass tufts' flames as they burn (squeak.h's SQUEAK_GRASS_FLAMES: squeak/gimmicks.c's GrassBurn()): grass_A_L's flame
+        /* The grass tufts' flames as they burn (squeak.h's SQUEAK_GRASS_FLAMES: squeak/props.c's GrassBurn()): grass_A_L's flame
          * animations alone (11-19, the ones its .mca's compositions 2 and 3 play over the withering tuft), so a flame's sprite takes a
          * flame's VRAM, not the tuft's; one look for every tuft (the six files' own, 36 KB, didn't fit the European ROM's free space); */
         internal const int SqueakGrassFlamesLook = 96;
@@ -1465,7 +1465,7 @@ namespace KatAMRandomizer {
             new SqueakEnemy(SqueakFire270, "Fire", "yakumono/fire_long", new[] { 0, 0, 0 }, new (int, int)[0], Rotate: 270),
             new SqueakEnemy(SqueakFire90, "Fire", "yakumono/fire_long", new[] { 0, 0, 0 }, new (int, int)[0], Rotate: 90),
             /* The grass tufts (gimmick 0xE: its table's first byte's low nibble its look, 0x02227C28: yakumono/grass_A_S, grass_A_L,
-             * grass_B_S, grass_B_L, grass_C_S, grass_C_L, small and large in turn; the animations squeak/gimmicks.c plays: 0 still,
+             * grass_B_S, grass_B_L, grass_C_S, grass_C_L, small and large in turn; the animations squeak/props.c plays: 0 still,
              * 1 rustling, 5 its blades flying as it's cut, 6 its stub going) and the barrel (0xF, yakumono/barrel: 0 open, 2 shut,
              * 4 shaking, 5 bursting): every cell; no name; */
             new SqueakEnemy(SqueakGrass, "Grass", "yakumono/grass_A_S", new[] { 0, 0, 0 }, new (int, int)[0]),
@@ -1476,7 +1476,7 @@ namespace KatAMRandomizer {
             new SqueakEnemy(SqueakGrass + 5, "Grass", "yakumono/grass_C_L", new[] { 0, 0, 0 }, new (int, int)[0]),
             /* The barrel (gimmick 0xF, yakumono/barrel: 0 open, 1 the lid shutting, 2 shut, 3 the lid opening, 4 shaking, 5 a stave
              * flying, 6 the barrel breaking, 7 its pieces): every cell, and its .mca's composite 0 as animation 8 (its burst, 97 frames:
-             * 6, 5 at (20, 0) and 7 at (8, -24) together; the DS's burst plays it, squeak/gimmicks.c's BARREL_BURST); its sprite's VRAM
+             * 6, 5 at (20, 0) and 7 at (8, -24) together; the DS's burst plays it, squeak/props.c's BARREL_BURST); its sprite's VRAM
              * as many tiles as the frame it shows (FitVram); no name; */
             new SqueakEnemy(SqueakBarrel, "Barrel", "yakumono/barrel", new[] { 0, 0, 0 }, new (int, int)[0], FlattenComposites: true,
                             FitVram: true),
@@ -1489,7 +1489,7 @@ namespace KatAMRandomizer {
             /* The thunder cloud (gimmick 5, yakumono/thunder_cloud): every cell, and its .mca's 4 composites as animations 14-17 (the
              * DS plays only those, 0x3000000-3: 14 resting, the cloud bobbing with its sparkles; 15 the zap, its green burst and sparks;
              * 16 shaking before it breaks, flashing; 17 breaking up in puffs); no name; its sprite's VRAM as many tiles as the frame it
-             * shows (FitVram: squeak/gimmicks.c's GimmickVram(), its zap's 123 got only as it zaps); */
+             * shows (FitVram: squeak/props.c's GimmickVram(), its zap's 123 got only as it zaps); */
             new SqueakEnemy(SqueakThunderLook, "Thunder Cloud", "yakumono/thunder_cloud", new[] { 0, 0, 0 }, new (int, int)[0],
                             Canvas: 160, FlattenComposites: true, FitVram: true),
             /* The rolling boulder (gimmick 6, yakumono/ball_rock: 0 the rock, 1 and 2 its pieces spinning; 3 here its roll, cell 1 turned

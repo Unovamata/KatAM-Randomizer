@@ -29,7 +29,7 @@ namespace KatAMRandomizer {
          * Prism Plains Cutter and Beam, Nature Notch Bomb and Stone, Cushy Cloud Spark and Tornado, Jam Jungle Parasol and Throw, Vocal
          * Volcano Fire and Burning, Ice Island Ice and Hammer, Secret Sea Laser and Wheel, Gamble Galaxy Smash and Sword; */
         /* SqueakHubPedestals: with Squeak Squad's own abilities in the ROM (squeakAbilitiesBuilt), its pedestals in their place (squeak/
-         * gimmicks.c's, as the ability room's: BuildSqueakAbilityRoom()), the abilities only its stages and its ability room give
+         * pedestals.c's, as the ability room's: BuildSqueakAbilityRoom()), the abilities only its stages and its ability room give
          * otherwise, by the DS's numbers (19 Ninja, 21 Animal, 22 Bubble, 23 Metal), a pair a world, each four times in all (the owner:
          * "SS hubs should have SS abilities since these can't be obtained anywhere in game other than stages and the late unlock ability
          * room. Make sure you cycle through all the exclusive abilities in the hubs"); their stand on the room's top floor, the

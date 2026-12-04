@@ -216,7 +216,7 @@ enum { FORM_NONE, FORM_FIRE, FORM_SPARK, FORM_ICE };
 #define WHITE_OUT 120           // ML[149];
 #define MUSIC_FADE 15           // (0x020B0678's 240 frames: KatAM's m4a fades in 16 steps);
 #define WHITE_BACK 30           // (here: the white-out cleared before the finale goes on, its Kirbys' dance shown);
-#define SHADE_FULL 0x1000        // (the far view's colors times this, 20.12: KatAM's BG palettes 6-13, squeak/gimmicks.c's);
+#define SHADE_FULL 0x1000        // (the far view's colors times this, 20.12: KatAM's BG palettes 6-13, squeak/logic.c's);
 #define FAR_VIEW_FIRST 96
 #define FAR_VIEW_COLORS 128
 extern u16 gUnk_02022120[0x100];    // (the BG palettes as loaded);
@@ -691,7 +691,7 @@ static void ShowShade(struct SqueakObject *s) {
 }
 
 /* FarViewKept(); The far view's colors as loaded, kept while his tint or shade is on it (a task of his: SQUEAK_OBJECT_SIZE has no room;
- * its address in TINT's top half), as squeak/gimmicks.c's Light() keeps them: the colors shown go into those KatAM's palette effects
+ * its address in TINT's top half), as squeak/logic.c's Light() keeps them: the colors shown go into those KatAM's palette effects
  * put back too (gUnk_02022120: the copy ability's flash, Kirby's sub_0805C11C and sub_0803CBC4, ends so: sub_0803A1F4), which then
  * keep them. Gone with him, the far view its own colors again (DarkNebulaGone()); a task freed with the room before him (its own
  * check: its main and its owner) none, `make` FALSE none made; */

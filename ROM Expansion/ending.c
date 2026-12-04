@@ -21,6 +21,7 @@
  * NidlFinaleHoldCamera()). Its sprites are Nightmare's type's frames (KatAMExpansion.cs: FRAME_DEDEDE on, effects only); */
 #include "nidl.h"
 #include "code_0806F780.h"
+#include "tasks.h"
 
 void sub_080534D0(struct Kirby *);  // a flight's step (kirby.c);
 
@@ -407,10 +408,9 @@ static struct Ending *EndingOf(u16 room) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct Ending *end;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != EndingMain) continue;
         end = TaskGetStructPtr(t);
         if (end->e.roomId == room && !(end->e.flags & 0x1000)) return end;

@@ -1201,7 +1201,7 @@ namespace KatAMRandomizer {
         const byte KatAMAir = 0x00, KatAMSolid = 0x0D, KatAMThin = 0x0E, KatAMFirmThin = 0x0F, KatAMLadder = 0x21, KatAMLadderTop = 0x20,
                    KatAMSpikes = 0x1C, KatAMWater = 0x48, KatAMStarBlock = 0xF0, KatAMMetalBlock = 0xF5, SqueakBigStarBlock = 0xF1;
 
-        /* SqueakRopeCells(); The rope cells a cut clears (squeak/gimmicks.c's SqueakRopeMain(), as the DS's stage, 0x022164C0, clears them):
+        /* SqueakRopeCells(); The rope cells a cut clears (squeak/props.c's SqueakRopeMain(), as the DS's stage, 0x022164C0, clears them):
          * for each rope the converter makes (gimmick 1 with its two bytes, among the room's first SqueakMailGimmicks), its column's cells
          * from its spot down its length, and on up and down while the blocks grid's cell is a rope's (top byte 0x38, its id's 0xC0 bits
          * 0x40: the DS's own test). Each gets a block record (AddSqueakRooms()): its look without the front layer (where the DS draws the
@@ -1283,7 +1283,7 @@ namespace KatAMRandomizer {
             bool Stake(int cx, int cy) => cx >= 0 && cy >= 0 && cx < width && cy < height && map.Front(cx, cy).Family == SqueakWord.StakeFamily
                                           && map.Front(cx, cy).Solid;
             // (the block groups a switch, a trigger area or a relay sends a message: chains too, broken by the room's gimmick task,
-            // squeak/gimmicks.c, see SqueakSwitchTargets());
+            // squeak/logic.c, see SqueakSwitchTargets());
             List<SqueakGimmick> gimmicks = map.Gimmicks();
             HashSet<(int x, int y)> switched = gimmicks.SelectMany(g => SqueakSwitchTargets(gimmicks, g)).ToHashSet();
             for (int y = 0; y < height; y++)
@@ -1342,7 +1342,7 @@ namespace KatAMRandomizer {
                     /* (a loose group's thin floors stay thin floors, the DS's main grid's (8-4-4's ledges in the dark star's shaft, room 0x5DE:
                      * the owner, "platforms are not pass through. They are inhalable. Boulders pass through the platforms": as star blocks
                      * they were solid and inhalable, and the boulders went through them), each with a block record a boulder applies,
-                     * as the DS's break them as they fall on them (squeak/gimmicks.c's BoulderBreakUnder()): its look gone, air left); */
+                     * as the DS's break them as they fall on them (squeak/props.c's BoulderBreakUnder()): its look gone, air left); */
                     SqueakWord frontWord = map.Front(x, y), mainWord = map.Main(x, y);
                     // (and the open cell over one, of its group, where the main grid draws the ledge's top: it goes with it);
                     bool ledge = loose.Contains((x, y)) && mainWord.Thin && SqueakThinFloor(value);
@@ -1358,7 +1358,7 @@ namespace KatAMRandomizer {
                     bool burns = (frontWord.Burnable || loose.Contains((x, y))) && value != KatAMAir;
                     /* (only Fire burns them where no DS door needs them gone (SqueakFireOnly()): the DS's own cell, solid or a thin floor (4-1-1's
                      * leafy walls and log bridge: the owner, "Room 0x4AC gimmick is not implemented and it has incorrect collisions, and
-                     * platforms are destructible"), with a block record squeak/gimmicks.c's Burns() applies when a Kirby's fire touches
+                     * platforms are destructible"), with a block record squeak/cells.c's Burns() applies when a Kirby's fire touches
                      * it; and never in a room's last rows, the ground under it: burnt, Kirby fell out of the room); */
                     if (burns && !loose.Contains((x, y)) && y >= height - SqueakFireGround) {
                         collision[y * width + x] = SqueakHeldSolid(value);
@@ -1379,7 +1379,7 @@ namespace KatAMRandomizer {
                         continue;
                     }
                     bool melts = SqueakIce(map, x, y);
-                    /* (ice only Fire melts, or a cannon's shot (SqueakFireOnly(): squeak/gimmicks.c's Burns() takes a Kirby's fire and a
+                    /* (ice only Fire melts, or a cannon's shot (SqueakFireOnly(): squeak/cells.c's Burns() takes a Kirby's fire and a
                      * shot through it): solid, with a block record, leaving the main grid's cell, drawn without the front layer); */
                     if (melts && fireOnly.Contains((x, y))) {
                         collision[y * width + x] = KatAMSolid;
@@ -1389,7 +1389,7 @@ namespace KatAMRandomizer {
                         continue;
                     }
                     /* (the blocks grid's block 3 over a solid main cell: the walk-once blocks, SqueakCrumbles(); solid, with a block
-                     * record, which squeak/gimmicks.c's Crumbles() applies once a Kirby stands on one: no attack breaks them nor does an
+                     * record, which squeak/cells.c's Crumbles() applies once a Kirby stands on one: no attack breaks them nor does an
                      * inhale take them, as on the DS (the owner, of 0x51A's: "Attacks/inhale break them"; they were star blocks); and
                      * the solid cells under one that the blocks grid flags 0x400, each under the one before: they go after it, 3-6-2's
                      * second row, 4-4-4's, 3-2-3's and 3-1-3's shafts, 14 deep. Broken, each is drawn with the third layer alone, as the
@@ -1550,7 +1550,7 @@ namespace KatAMRandomizer {
 
         /* SqueakCurrents(); A room's currents (the collision word's ids 0x10-0x3C on air or water, see the notes): a byte a cell, 0 none,
          * else 0x80 | its way << 2 | its strength (the id less 0x10, over 4: its low 2 bits the way, 0 up, 1 right, 2 down, 3 left, the
-         * rest the strength, 0-2: 0.5, 1 and 2 pixels a frame, measured in the DS emulator, 1-1-1's cells rewritten); squeak/gimmicks.c's
+         * rest the strength, 0-2: 0.5, 1 and 2 pixels a frame, measured in the DS emulator, 1-1-1's cells rewritten); squeak/cells.c's
          * Currents() moves the Kirbys in them (the owner: "Currents in water don't have any effect on the player."); null where none; */
         static byte[] SqueakCurrents(SqueakMap map) {
             byte[] grid = new byte[map.Width * map.Height];
@@ -1592,7 +1592,7 @@ namespace KatAMRandomizer {
 
         /* SqueakPlanCollision(); A room's collision as the levels' planner reads it (KatAMExpansionSqueakLevels.cs: its routes, its ways
          * out): the walk-once blocks and the hidden cells under them star blocks, broken on the way, as they were before they became solid
-         * cells with records (squeak/gimmicks.c's Crumbles() breaks them under Kirby; no attack does); and the cells only Fire burns that
+         * cells with records (squeak/cells.c's Crumbles() breaks them under Kirby; no attack does); and the cells only Fire burns that
          * one of its doors needs gone (SqueakCells.FireNeeded) star blocks too, broken with the Fire the room keeps; */
         static byte[] SqueakPlanCollision(SqueakRoom room) {
             SqueakMap map = room.Map;
@@ -1605,7 +1605,7 @@ namespace KatAMRandomizer {
             return collision;
         }
 
-        /* SqueakCrumbles(); The room's walk-once blocks (SqueakCrumble()) for squeak/gimmicks.c's Crumbles(): u16 a count, then 4 bytes
+        /* SqueakCrumbles(); The room's walk-once blocks (SqueakCrumble()) for squeak/cells.c's Crumbles(): u16 a count, then 4 bytes
          * each: its cell (x, y) and how many hidden cells under it go after it; null where none; */
         static byte[] SqueakCrumbles(SqueakMap map) {
             List<byte> list = new List<byte> { 0, 0 };
@@ -1720,7 +1720,7 @@ namespace KatAMRandomizer {
             return cells;
         }
 
-        /* SqueakBurns(); The room's cells only Fire burns (SqueakCells.FireOnly), its blocks' order, for squeak/gimmicks.c's Burns(): u16 a
+        /* SqueakBurns(); The room's cells only Fire burns (SqueakCells.FireOnly), its blocks' order, for squeak/cells.c's Burns(): u16 a
          * count, then 4 bytes each: its cell (x, y); null where none; */
         static byte[] SqueakBurns(SqueakCells cells) {
             List<byte> list = new List<byte> { 0, 0 };
@@ -2166,12 +2166,12 @@ namespace KatAMRandomizer {
                     int at = items + 2 + i * 16, kind = ReadShort(objects, at + 2), x = ReadShort(objects, at + 4), y = ReadShort(objects, at + 6);
                     /* (a chest a barrel or a grass tuft holds (2-1-3's, 4-1-6's and 7-4-5's Ability Scrolls, 1-5-1's, 4-3-8's and 5-5-4's
                      * Copy Palettes, 2-5-5's Graphic Piece): made as the others, its template kept for the holder, heldChests, which
-                     * lets it out, squeak/gimmicks.c's LetOutChest(), not put in the room); */
+                     * lets it out, squeak/props.c's LetOutChest(), not put in the room); */
                     bool held = heldItems.Contains(i), heldChest = held && heldChests != null && kind is SqueakChestSmall or SqueakChestBig;
                     /* (a chest the DS brings out only in the chase once the stage's treasure is carried (its flag 4: 6-1-7's, 6-5-6's,
                      * 7-1-6's, 7-3-4's and 8-1-15's Ability Scrolls, five Vitality halves, ...; the owner: the chase-only chests "only in
                      * the chase"): made as the others, its template kept for the room's chase, chaseChests, which brings it out once the
-                     * chase is on (squeak/gimmicks.c's ChaseChest()), not put in the room; in a stage with no chase, there from the start;
+                     * chase is on (squeak/logic.c's ChaseChest()), not put in the room; in a stage with no chase, there from the start;
                      * the chase's other things stay out); */
                     bool chaseChest = kind is SqueakChestSmall or SqueakChestBig && (objects[at + 0xB] & SqueakChaseSpawn) != 0;
                     if ((objects[at + 0xB] & SqueakChaseSpawn) != 0 && !chaseChest || held && !heldChest) continue;
@@ -2199,7 +2199,7 @@ namespace KatAMRandomizer {
                         }
                         int floor = place.OnFloor(x, y, height);
                         /* (one on a moving platform or a thunder cloud (gimmicks 4, 5: their top 8 pixels over their spot), 1-6-7's, 6-4-4's,
-                         * 7-5-1's: on its top, where the platform carries it, squeak/gimmicks.c's PlatformCarryObjects(); on the floor under
+                         * 7-5-1's: on its top, where the platform carries it, squeak/platforms.c's PlatformCarryObjects(); on the floor under
                          * it, the platform went off without it: the owner, "Some chests on top of movable platforms are not moving with the
                          * platforms"); */
                         SqueakGimmick under = map.Gimmicks().FirstOrDefault(g => g.Type is SqueakPlatformGimmick or SqueakCloudGimmick
@@ -2578,7 +2578,7 @@ namespace KatAMRandomizer {
             return found;
         }
         /* SqueakShutCells(); The cells a room's stone shutters close while shut (gimmick 2 among the ones that talk: a stone pillar starting
-         * shut, its look 0 upright, 1 and 2 on their side: squeak/gimmicks.c's boxes, as the logic checks read them); */
+         * shut, its look 0 upright, 1 and 2 on their side: squeak/props.c's boxes, as the logic checks read them); */
         static HashSet<(int x, int y)> SqueakShutCells(SqueakMap map) {
             HashSet<(int x, int y)> cells = new HashSet<(int, int)>();
             List<SqueakGimmick> gimmicks = map.Gimmicks();
@@ -2593,26 +2593,26 @@ namespace KatAMRandomizer {
             }
             return cells;
         }
-        // (the gimmicks that talk to others: squeak/gimmicks.c; its shutters on object 0x8D with their template's unk11 SqueakShutterObject);
-        // (the types squeak/gimmicks.c's task runs, and its gimmicks' mail slots: squeak.h's table, KatAMExpansionCode.Entries);
+        // (the gimmicks that talk to others: squeak/logic.c and squeak/props.c; its shutters on object 0x8D with their template's unk11 SqueakShutterObject);
+        // (the types squeak/logic.c's task runs, and its gimmicks' mail slots: squeak.h's table, KatAMExpansionCode.Entries);
         const int SqueakShutterGimmick = 2, SqueakFireGimmick = 7, SqueakTriggerArea = KatAMExpansionCode.Entries.Trigger, SqueakRelay = KatAMExpansionCode.Entries.Relay,
                   SqueakRandomRelay = KatAMExpansionCode.Entries.RandomRelay, SqueakQuake = KatAMExpansionCode.Entries.Quake, SqueakCameraArea = KatAMExpansionCode.Entries.Camera, SqueakEmitter = KatAMExpansionCode.Entries.Emitter,
                   SqueakStreaks = KatAMExpansionCode.Entries.Streaks, SqueakLight = KatAMExpansionCode.Entries.Light, SqueakSoundGimmick = KatAMExpansionCode.Entries.Sound, SqueakMailGimmicks = KatAMExpansionCode.Entries.MailGimmicks;
         const byte SqueakShutterObject = 0x9B, SqueakFireObject = 0x9A;
-        // (per look its box, pixels around its spot: squeak/gimmicks.c's sShutterBoxes);
+        // (per look its box, pixels around its spot: squeak/props.c's sShutterBoxes);
         static readonly int[][] SqueakShutterBoxes = { new[] { -8, -16, 8, 16 }, new[] { -16, -8, 16, 8 }, new[] { -16, -8, 16, 8 }, new[] { -17, -8, 16, 8 },
                                                        new[] { -16, -8, 17, 8 }, new[] { -8, -16, 8, 17 }, new[] { -8, -17, 8, 16 } };
-        /* The grass tufts (0xE) and barrels (0xF), their objects squeak/gimmicks.c's: its template's unk12 the grass's look, unk14 what
+        /* The grass tufts (0xE) and barrels (0xF), their objects squeak/props.c's: its template's unk12 the grass's look, unk14 what
          * comes out (the KatAM object's type, its behavior byte over it), unk16 its variant (a Squeak Squad character's: SqueakHeld()); */
         const int SqueakGrassGimmick = 0xE, SqueakBarrelGimmick = 0xF;
         const byte SqueakGrassObject = 0x99, SqueakBarrelObject = 0x98, KatAMAbilityStar = 0xA3;
-        // (the icicles, gimmick 9: squeak/gimmicks.c's SqueakCreateIcicle);
+        // (the icicles, gimmick 9: squeak/props.c's SqueakCreateIcicle);
         const int SqueakIcicleGimmick = 9, SqueakRockGimmick = 8;
         const byte SqueakIcicleObject = 0x96, SqueakRockObject = 0x95;
-        // (the moving platforms: squeak/gimmicks.c's SqueakCreatePlatform, its first word and its legs, 3 at most, in the template);
+        // (the moving platforms: squeak/platforms.c's SqueakCreatePlatform, its first word and its legs, 3 at most, in the template);
         const int SqueakPlatformGimmick = 4, SqueakPlatformLegs = 3, SqueakCloudGimmick = 5, SqueakRopeGimmick = 1, SqueakRopeFloor = 3;
         const byte SqueakPlatformObject = 0x94, SqueakCloudObject = 0x93, SqueakRopeObject = 0x92;
-        // (the rolling boulders: squeak/gimmicks.c's SqueakCreateBoulder, its first word in the template, its index for the messages that start it);
+        // (the rolling boulders: squeak/props.c's SqueakCreateBoulder, its first word in the template, its index for the messages that start it);
         const int SqueakBoulderGimmick = 6, SqueakCandleGimmick = 0xA;
         const byte SqueakBoulderObject = 0x91, SqueakCandleObject = 0x90;
         // (Squeak Squad's abilities, by its numbers, as KatAM's: those KatAM has; the others, Ninja, Animal, Ghost, Bubble, Metal, none);
@@ -2667,7 +2667,7 @@ namespace KatAMRandomizer {
                 if (index < gimmicks.Count && gimmicks[index].Type == SqueakSwitchBlocks) yield return (gimmicks[index].X / 16, gimmicks[index].Y / 16);
         }
 
-        /* SqueakMessageTargets(); The gimmicks (their indices in the room's list) a gimmick sends messages to (squeak/gimmicks.c): a
+        /* SqueakMessageTargets(); The gimmicks (their indices in the room's list) a gimmick sends messages to (squeak/logic.c and squeak/props.c): a
          * switch's (its first byte's high nibble how many, then their indices), a trigger area's (its parameter's bits 14-15 how
          * many, its bytes 2-4 their indices), a relay's (its first byte's low 7 bits how many, its bytes 1-5 their indices), a quake
          * trigger's (its second u16's bits 14-15 how many, its bytes 4 on their indices); */
@@ -2712,7 +2712,7 @@ namespace KatAMRandomizer {
             return route;
         }
 
-        /* SqueakEntryList; A room's list for squeak/gimmicks.c's task (gSqueakGimmickRooms, gSqueakChaseRooms): a count, its chase's key,
+        /* SqueakEntryList; A room's list for squeak/logic.c's task (gSqueakGimmickRooms, gSqueakChaseRooms): a count, its chase's key,
          * 2 bytes unused, then 24 bytes an entry (its type, its index among the room's gimmicks, x, y, its parameters' first 18 bytes).
          * The DS's own gimmicks keep their index (AddGimmick()); the entries made here (Add()) take the next past them, none past
          * SqueakMailGimmicks or 255 in all; */
@@ -2776,7 +2776,7 @@ namespace KatAMRandomizer {
             return entries;
         }
 
-        /* The chases (squeak.h's "The chases", squeak/gimmicks.c; the owner: "an invisible trigger wall on the position of the chest, the
+        /* The chases (squeak.h's "The chases", squeak/logic.c; the owner: "an invisible trigger wall on the position of the chest, the
          * height of the wall will be of the entire room ... whenever the player passes that threshold, the chase will activate"): a room's
          * list carries its chase's key (its header's second byte: a Squeak Squad stage's, its rooms' all the same, so the chase goes on
          * through them; a KatAM room's own), a wall at each of its big chests (SqueakChaseWall: x the chest's), and the Squeaks that come
@@ -2784,21 +2784,21 @@ namespace KatAMRandomizer {
          * own chase spawns (its objects' flag 4: the Squeaks among them, Spinni, Doc, Storo, the Squeakers), which come out on the DS
          * once Kirby carries off the stage's chest; their indexes after the room's gimmicks'; */
         const byte SqueakChaseWall = KatAMExpansionCode.Entries.Chase, SqueakChaseSpawnEntry = KatAMExpansionCode.Entries.ChaseSpawn;
-        // (a Squeak Lair's way out: squeak/gimmicks.c's GIMMICK_LAIR_EXIT, its door opened once no mini-boss is left in the room);
+        // (a Squeak Lair's way out: squeak.h's GIMMICK_LAIR_EXIT, its door opened once no mini-boss is left in the room);
         const byte SqueakLairExitEntry = KatAMExpansionCode.Entries.LairExit;
-        // (a room's currents: squeak/gimmicks.c's GIMMICK_CURRENTS, its grid's address in its first 4 bytes, SqueakCurrents());
+        // (a room's currents: squeak.h's GIMMICK_CURRENTS, its grid's address in its first 4 bytes, SqueakCurrents());
         const byte SqueakCurrentsEntry = KatAMExpansionCode.Entries.Currents;
-        // (a room's walk-once blocks: squeak/gimmicks.c's GIMMICK_CRUMBLES, their list's address in its first 4 bytes, SqueakCrumbles());
+        // (a room's walk-once blocks: squeak.h's GIMMICK_CRUMBLES, their list's address in its first 4 bytes, SqueakCrumbles());
         const byte SqueakCrumblesEntry = KatAMExpansionCode.Entries.Crumbles;
-        // (a room's cells only Fire burns: squeak/gimmicks.c's GIMMICK_BURNS, their list's address in its first 4 bytes, SqueakBurns());
+        // (a room's cells only Fire burns: squeak.h's GIMMICK_BURNS, their list's address in its first 4 bytes, SqueakBurns());
         const byte SqueakBurnsEntry = KatAMExpansionCode.Entries.Burns;
-        // (the finale's way on by itself: squeak/gimmicks.c's GIMMICK_PHASE_WARP, SqueakPhaseWarps);
+        // (the finale's way on by itself: squeak.h's GIMMICK_PHASE_WARP, SqueakPhaseWarps);
         const byte SqueakPhaseWarpEntry = KatAMExpansionCode.Entries.PhaseWarp;
-        // (a chest the chase brings: at its template's spot, its item, number, mark (unk16), half flag and type: squeak/gimmicks.c's GIMMICK_CHASE_CHEST);
+        // (a chest the chase brings: at its template's spot, its item, number, mark (unk16), half flag and type: squeak.h's GIMMICK_CHASE_CHEST);
         const byte SqueakChaseChestEntry = KatAMExpansionCode.Entries.ChaseChest;
-        // (a room's candles' light: squeak/gimmicks.c's GIMMICK_CANDLE_LIGHT);
+        // (a room's candles' light: squeak.h's GIMMICK_CANDLE_LIGHT);
         const byte SqueakCandleLightEntry = KatAMExpansionCode.Entries.CandleLight;
-        // (a fuse lit from the side, its wick: squeak/gimmicks.c's GIMMICK_FUSE_WICK);
+        // (a fuse lit from the side, its wick: squeak.h's GIMMICK_FUSE_WICK);
         const byte SqueakFuseWickEntry = KatAMExpansionCode.Entries.FuseWick;
         internal sealed record SqueakChase(byte Key, List<(int x, int y)> Walls, List<(int x, int y, byte character, byte variant)> Spawns,
                                            List<byte[]> Chests = null);
@@ -3085,7 +3085,7 @@ namespace KatAMRandomizer {
             List<int> vitalityChests = new List<int>();
             // (the chases' chests, by room: SqueakEntryList.AddChase() makes them the chase's; the map viewer's block lists them, "CC" below);
             List<(int room, byte[] chest)> chaseChestsPlaced = new List<(int, byte[])>();
-            // (per room its gimmicks' list for their task, squeak/gimmicks.c's gSqueakGimmickRooms: 0 none);
+            // (per room its gimmicks' list for their task, squeak/logic.c's gSqueakGimmickRooms: 0 none);
             int[] gimmickLists = new int[files.Count];
             // (per room its dig cells' records, abilities/squeak_moves.c's gSqueakDigRooms: 0 none);
             int[] digLists = new int[files.Count];
@@ -3370,7 +3370,7 @@ namespace KatAMRandomizer {
                             leaves[block] = value;
                             blockDoorRecords.AddRange(DoorRecord(door, value));
                         } else {
-                            /* (a Squeak Lair's way out is built shut, its record alone, until its mini-boss is beaten: squeak/gimmicks.c's
+                            /* (a Squeak Lair's way out is built shut, its record alone, until its mini-boss is beaten: squeak/logic.c's
                              * LairExit() (and with the NiDL ROM's arenas, enemies/arena.c's OpenDoors()) makes it a door then, its mirror
                              * showing (rule 8)); */
                             if (!door.Shut) collision[cell] = value;
@@ -3561,7 +3561,7 @@ namespace KatAMRandomizer {
                         burnsAt = Allocate(ref here, burnList.Length, 4);
                         burnList.CopyTo(rom, burnsAt);
                     }
-                    // (its list for squeak/gimmicks.c's task: its gimmicks, then its chase, its lair's ways out shut till its mini-boss is
+                    // (its list for squeak/logic.c's task: its gimmicks, then its chase, its lair's ways out shut till its mini-boss is
                     // beaten, its currents, walk-once blocks, cells only Fire burns, the finale's ways on, its fuse's wick, its candles' light);
                     SqueakEntryList entries = SqueakGimmickEntries(gimmicks, chains, arenas && (fightMidboss || fightBoss), map.Height * 16);
                     if (chase != null) entries.AddChase(chase);
@@ -3581,7 +3581,7 @@ namespace KatAMRandomizer {
                     for (int gi = 0; gi < gimmicks.Count; gi++) {
                         SqueakGimmick g = gimmicks[gi];
                         if (g.Type == SqueakSwitchGimmick) {
-                            /* (its targets, by their index in the room's list: squeak/gimmicks.c, its unk14 and unk16 its parameter's 4
+                            /* (its targets, by their index in the room's list: squeak/props.c, its unk14 and unk16 its parameter's 4
                              * bytes; a switch none of whose targets is ported isn't made: a bubble, a path); */
                             if (gi >= SqueakMailGimmicks || g.Parameters == null || g.Parameters.Length < 4
                                 || !SqueakMessageTargets(g).Any(t => t < gimmicks.Count && t < SqueakMailGimmicks
@@ -3598,7 +3598,7 @@ namespace KatAMRandomizer {
                             if (!types.Contains(HammerPegType)) types.Add(HammerPegType);
                             squeakSwitches++;
                         } else if (g.Type == SqueakShutterGimmick && gi < SqueakMailGimmicks) {
-                            /* (a shutter: its index and its parameter, squeak/gimmicks.c's SqueakCreateShutter; and +0x16 on, its cells' values
+                            /* (a shutter: its index and its parameter, squeak/props.c's SqueakCreateShutter; and +0x16 on, its cells' values
                              * open, as the room has them, in ShutterSetBox()'s order: what it puts back when it opens. Read off the room's
                              * collision when it shut, one made again over its own shut cells (it was gone from the screen and came back) put
                              * its wall back for good: the owner's "even if you press the button, the collision never moves away"); */
@@ -3614,7 +3614,7 @@ namespace KatAMRandomizer {
                             if (!types.Contains(HammerPegType)) types.Add(HammerPegType);
                             squeakSwitches++;
                         } else if (g.Type == SqueakFireGimmick && gi < SqueakMailGimmicks && g.Parameters?.Length >= 4) {
-                            // (a fire column: its index and its two words, squeak/gimmicks.c's SqueakCreateFire);
+                            // (a fire column: its index and its two words, squeak/props.c's SqueakCreateFire);
                             byte[] fire = ObjectTemplate(g.X, g.Y, templates.Count, HammerPegType);
                             fire[0x11] = SqueakFireObject;
                             fire[0x12] = (byte)gi;
@@ -3624,7 +3624,7 @@ namespace KatAMRandomizer {
                             if (!types.Contains(HammerPegType)) types.Add(HammerPegType);
                             squeakSwitches++;
                         } else if (g.Type is SqueakGrassGimmick or SqueakBarrelGimmick) {
-                            // (a grass tuft or a barrel: what it holds, squeak/gimmicks.c's SqueakCreateGrass, SqueakCreateBarrel);
+                            // (a grass tuft or a barrel: what it holds, squeak/props.c's SqueakCreateGrass, SqueakCreateBarrel);
                             (byte type, byte behavior, byte variant) = SqueakHeld(f.Objects == null ? null : SqueakFileAnyCase(squeak, f.Objects), g.Parameters);
                             byte[] holder = ObjectTemplate(g.X, g.Y, templates.Count, HammerPegType);
                             holder[0x11] = g.Type == SqueakGrassGimmick ? SqueakGrassObject : SqueakBarrelObject;
@@ -3633,7 +3633,7 @@ namespace KatAMRandomizer {
                             holder[0x15] = behavior;
                             holder[0x16] = variant;
                             /* (a chest it holds, SqueakObjects()'s heldChests: its type and item, its mark and number (unk16), its own
-                             * number and its half flag (unk18): squeak/gimmicks.c's LetOutChest()); */
+                             * number and its half flag (unk18): squeak/props.c's LetOutChest()); */
                             if (g.Parameters?.Length >= 2 && g.Parameters[0] >> 4 == 1 && heldChests.TryGetValue(g.Parameters[1], out byte[] heldChest)) {
                                 holder[0x14] = heldChest[12];
                                 holder[0x15] = heldChest[14];
@@ -3646,7 +3646,7 @@ namespace KatAMRandomizer {
                             if (!types.Contains(HammerPegType)) types.Add(HammerPegType);
                             squeakSwitches++;
                         } else if (g.Type == SqueakRockGimmick && gi < SqueakMailGimmicks) {
-                            // (a falling rock: its index, its messages its start, squeak/gimmicks.c's SqueakCreateRock);
+                            // (a falling rock: its index, its messages its start, squeak/props.c's SqueakCreateRock);
                             byte[] rock = ObjectTemplate(g.X, g.Y, templates.Count, HammerPegType);
                             rock[0x11] = SqueakRockObject;
                             rock[0x12] = (byte)gi;
@@ -3703,7 +3703,7 @@ namespace KatAMRandomizer {
                             if (!types.Contains(HammerPegType)) types.Add(HammerPegType);
                             squeakSwitches++;
                         } else if (g.Type == SqueakCandleGimmick) {
-                            // (a candle: its word, its lit frames in bits 4-15, squeak/gimmicks.c's SqueakCreateCandle);
+                            // (a candle: its word, its lit frames in bits 4-15, squeak/props.c's SqueakCreateCandle);
                             byte[] candle = ObjectTemplate(g.X, g.Y, templates.Count, HammerPegType);
                             candle[0x11] = SqueakCandleObject;
                             WriteShort(candle, 0x14, g.Word(0));
@@ -4045,7 +4045,7 @@ namespace KatAMRandomizer {
                 (rom[at + 6], rom[at + 7], rom[at + 8], rom[at + 9], rom[at + 10], rom[at + 11]) = (chest[0xC], chest[14], chest[0x16], chest[0x17], chest[0x15], 0);
             }
             WriteInt(rom, MapSqueakBlock, mapBlock + 0x08000000);
-            // (the gimmicks' lists, squeak/gimmicks.c's gSqueakGimmickRooms: a pointer a room from SqueakFirstRoom, and how many);
+            // (the gimmicks' lists, squeak/logic.c's gSqueakGimmickRooms: a pointer a room from SqueakFirstRoom, and how many);
             int gimmickTable = Allocate(ref here, files.Count * 4, 4);
             for (int k = 0; k < files.Count; k++) WriteInt(rom, gimmickTable + k * 4, gimmickLists[k] == 0 ? 0 : gimmickLists[k] + 0x08000000);
             WriteInts(rom, CodeAddress + version.CodeSymbols["gSqueakGimmickRooms"], gimmickTable + 0x08000000, files.Count);

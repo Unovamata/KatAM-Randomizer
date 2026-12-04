@@ -10,6 +10,7 @@
  * take it, StarRodRestore()). The rod glows and its colors cycle as on Kirby (abilities.c's NidlDisplaySprite(): gNidlAbilityData.glows[2]); */
 #include "../abilities.h"
 #include "code_0806F780.h"
+#include "../tasks.h"
 
 // Its box: the rod, from its foot (its spot, on the floor) up;
 #define BOX_LEFT -5
@@ -26,10 +27,9 @@ static bool32 Held(void) {
     for (i = 0; i < gNumHumanPlayers; i++)
         if (gKirbys[i].ability == NIDL_ABILITY_STAR_ROD || (gKirbys[i].transitioningAbility & NIDL_ABILITY_MASK) == NIDL_ABILITY_STAR_ROD)
             return TRUE;
-    for (i = 0; i < MAX_TASK_NUM && t->next; i++) {
+    FOR_EACH_TASK(t, i) {
         struct Object *obj;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         if (t->main != ObjectMain) continue;
         obj = TaskGetStructPtr(t);
         if ((obj->type == OBJ_ABILITY_STAR_1 || obj->type == OBJ_ABILITY_STAR_2) && obj->kirbyAbility == NIDL_ABILITY_STAR_ROD

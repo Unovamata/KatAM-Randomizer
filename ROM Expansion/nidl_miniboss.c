@@ -9,6 +9,7 @@
 #include "squeak.h"
 #include "constants/kirby.h"
 #include "abilities.h"
+#include "tasks.h"
 
 /* Their HP (the HP bar's full: KatAM's Mr. Frosty's 30); the Meta-Knights' is what their knights have left (minibosses/meta_knights.c's
  * MAX_HP, the same 30), not randomized; */
@@ -66,7 +67,7 @@ void *CreateNidlMiniboss(struct ObjectTemplate *template, u8 playerId) {
     sNidlMinibosses[boss].init(n);
     NidlSetFrame(n, 0);
     ObjectInitSprite(obj);
-    obj->base.sprite.unk14 = 0x6C0;
+    obj->base.sprite.unk14 = MIDBOSS_DEPTH;
     // A mini-boss whose frames are drawn lower (hurtShift, see KatAMExpansion.cs) has its boxes as much lower (KatAM resets objBase55
     // after every frame it draws, so the sprite can't be moved back up instead);
     NidlInitPalette(n);
@@ -133,10 +134,9 @@ struct Object *NidlHelperTarget(struct Unk_02038590 *ai, s32 reachX, s32 reachY)
     u8 i, j;
 
     if (!target || !NidlIsMiniboss(target) || kirby->ability != KIRBY_ABILITY_NORMAL || (kirby->base.flags & 0x80)) return target;
-    for (i = 0; i < MAX_TASK_NUM && t->next; i++) {
+    FOR_EACH_TASK(t, i) {
         struct ObjectBase *p;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         for (j = 0; j < ARRAY_COUNT(sThrowables) && t->main != sThrowables[j]; j++);
         if (j == ARRAY_COUNT(sThrowables)) continue;
         p = TaskGetStructPtr(t);

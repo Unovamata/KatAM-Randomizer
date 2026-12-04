@@ -1131,7 +1131,7 @@
          * buffers that big, the first in KatAM's own, the others' collision and zones in KatAM's tilemap buffer and their tilemaps at
          * the end of the EWRAM heap): the game's functions using those buffers jump to rooms.c's copies, and the heap (EwramInitHeap's
          * size, 0x20080) shrinks to NidlHeapSize (the game used under 6 KB of it in every room and fight measured); */
-        const int BigRoomBlocks = 4032, VanillaHeapSize = 0x20080, NidlHeapSize = 0x7B80;   // rooms.c's BIG_BLOCKS, NIDL_HEAP_SIZE (0x100 less for squeak/gimmicks.c's messages);
+        const int BigRoomBlocks = 4032, VanillaHeapSize = 0x20080, NidlHeapSize = 0x7B80;   // rooms.c's BIG_BLOCKS, NIDL_HEAP_SIZE (0x100 less for squeak/logic.c's messages);
         // (and the ported rooms' doors lists, from FirstDoorsList, their visited doors in rooms.c's NIDL_VISITED: the functions reading them);
         static readonly string[] BigRoomFunctions = {
             "FillLevelInfo", "GetCollisionTile", "sub_08002434", "sub_08002470", "sub_080024F0", "sub_0800255C", "sub_080025AC",
@@ -1808,7 +1808,7 @@
             if (endingFlight >= 0) WriteInt(rom, finale + 8, endingFlight + 0x08000000);
         }
 
-        /* WarpRideDetours(); "ROM Expansion/warpstar.c"'s detours (see WarpFlights()), and its screen shake's (ExpansionScreenShake):
+        /* WarpRideDetours(); "ROM Expansion/warpstar.c"'s detours (see WarpFlights()), then the screen shake's (ScreenShakeDetour()):
          * KatAM's warp star's rev (sub_0800C270), a
          * flight's room change (sub_08055D9C) and its step (sub_080534D0), Kirby's drawing (sub_0803F46C), their trampolines in
          * gNidlRideTrampolines, their addresses in gNidlRide; and the task of the star Kirby rides (sub_0808EEF4: its one pointer,
@@ -1830,8 +1830,14 @@
             WriteInt(rom, ride + 8, step + 0x08000000 + 1);
             WriteInt(rom, ride + 12, draw + 0x08000000 + 1);
             WriteInt(rom, starPointers[0], CodeAddress + 0x08000000 + version.CodeSymbols["NidlRideStar"] + 1);
-            /* (and KatAM's screen shake, RequestScreenShake: "ROM Expansion/warpstar.c"'s ExpansionScreenShake, a heavy hit's shake
-             * through packed blocks once, not on and on: the owner, "This vibration issue has been plaguing both injections"); */
+            return ScreenShakeDetour(rom, version);
+        }
+
+        /* ScreenShakeDetour(); KatAM's screen shake, RequestScreenShake, detoured to "ROM Expansion/shake.c"'s ExpansionScreenShake (its
+         * trampoline in gExpansionShakeTrampoline, its address in gExpansionShake): a heavy hit's shake through packed blocks once, not
+         * on and on (the owner, "This vibration issue has been plaguing both injections"). Made with the warp stars' detours
+         * (WarpRideDetours()). Returns an error, or null; */
+        static string ScreenShakeDetour(byte[] rom, KatAMExpansionCode.Version version) {
             int shakeCursor = CodeAddress + version.CodeSymbols["gExpansionShakeTrampoline"];
             int shake = Detour(rom, version.RomSymbols["RequestScreenShake"], CodeAddress + 0x08000000 + version.CodeSymbols["ExpansionScreenShake"], ref shakeCursor);
             if (shake < 0) return $"The {version.Name} ROM's screen shake code doesn't match.";

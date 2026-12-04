@@ -41,8 +41,8 @@ namespace KatAMMapTracker {
     // shows a KatAM map), else 0; SecretMapPiece: a chest's piece of Squeak Squad's Secret Map (template +0x17 the mark 2, +0x16 the
     // piece's number + 1, 1-7: KatAMExpansionMaps.cs; its Behavior only shows a KatAM map), else 0; AbilityScroll: a chest's Squeak Squad
     // Ability Scroll (template +0x17 the mark 3, +0x16 the scroll's number + 1, 1-23), else 0; Held: a chest a barrel or a grass tuft
-    // holds (Squeak Squad's: the ROM Expansion's squeak/gimmicks.c lets it out where the holder stands); Chase: a chest only the stage's
-    // chase brings out (Squeak Squad's, the ROM Expansion's squeak/gimmicks.c's GIMMICK_CHASE_CHEST);
+    // holds (Squeak Squad's: the ROM Expansion's squeak/props.c lets it out where the holder stands); Chase: a chest only the stage's
+    // chase brings out (Squeak Squad's, the ROM Expansion's squeak.h's GIMMICK_CHASE_CHEST);
     public sealed record RoomObject(int Id, int Behavior, int X, int Y, int Destination = -1, int LandX = 0, int LandY = 0, int SqueakSpray = 0,
                                     int AreaMap = 0, int SecretMapPiece = 0, int AbilityScroll = 0, bool Held = false, bool Chase = false);
 
@@ -305,7 +305,7 @@ namespace KatAMMapTracker {
                     int at = warps + 4 + i * 8;
                     PhaseWarps.Add((Read16(at), Read16(at + 2), Rom[at + 4], Rom[at + 5], Rom[at + 6] - 1, Rom[at + 7] - 1));
                 }
-            /* (then the chases' chests, in no object list (the ROM Expansion's squeak/gimmicks.c brings them out once the stage's chase is
+            /* (then the chases' chests, in no object list (the ROM Expansion's squeak/logic.c brings them out once the stage's chase is
              * on): "CC", u16 how many, 12 bytes each: u16 the room, u16 x, u16 y, u8 the type (0x80, 0x81), u8 the item, u8 the number
              * (template +0x16), u8 the mark (+0x17), u8 the half flag, u8 0; older ROMs: none); */
             int chaseChests = Rom.Length >= warps + 4 && Rom[warps] == 'P' && Rom[warps + 1] == 'W' ? warps + 4 + Read16(warps + 2) * 8 : -1;

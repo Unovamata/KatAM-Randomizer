@@ -26,6 +26,7 @@
  * its boss's; the tower's top is solid, so none falls off it), and gives it back for good once none is (put elsewhere in the room); */
 #include "../nidl.h"
 #include "constants/object_types.h"
+#include "../tasks.h"
 
 void sub_08088640(struct Kirby *, u8, u16);
 void sub_08055D9C(struct Kirby *);
@@ -91,14 +92,10 @@ static void OpenDoors(struct Arena *a) {
 static bool8 MinibossAlive(struct Object *arena) {
     struct Task *t = &gTasks[0];
     u8 n;
+    struct Object *other;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
-        struct Object *other;
-
-        t = (struct Task *)(IWRAM_START + t->next);
-        other = TaskGetStructPtr(t);
-        if (other->base.header.kind != 1 || !ObjType38To52(other)) continue;
-        if (other->base.roomId == arena->base.roomId && !(other->base.flags & 0x1000) && other->unk80 > 0) {
+    FOR_EACH_OBJECT_IN(t, n, other, arena->base.roomId) {
+        if (ObjType38To52(other) && other->unk80 > 0) {
             if (NidlIsBoss(other)) ((struct Arena *)arena)->boss = TRUE;
             return TRUE;
         }
@@ -317,11 +314,10 @@ void ArenaSink(struct Object *boss, s32 sink) {
     struct Task *t = &gTasks[0];
     u8 n, i;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct Object *other;
         struct Arena *a;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         other = TaskGetStructPtr(t);
         if (other->base.header.kind != 1 || other->type != NIDL_TYPE || other->base.roomId != boss->base.roomId) continue;
         if (((struct NidlObject *)other)->enemy != NIDL_ARENA) continue;
@@ -350,11 +346,10 @@ void ArenaRise(struct Object *boss, s32 below) {
     struct Task *t = &gTasks[0];
     u8 n, i;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct Object *other;
         struct Arena *a;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         other = TaskGetStructPtr(t);
         if (other->base.header.kind != 1 || other->type != NIDL_TYPE || other->base.roomId != boss->base.roomId) continue;
         if (((struct NidlObject *)other)->enemy != NIDL_ARENA) continue;
@@ -380,11 +375,10 @@ void ArenaScroll(struct Object *boss, s32 left, s32 top, s32 wall) {
     struct Task *t = &gTasks[0];
     u8 n, i;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct Object *other;
         struct Arena *a;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         other = TaskGetStructPtr(t);
         if (other->base.header.kind != 1 || other->type != NIDL_TYPE || other->base.roomId != boss->base.roomId) continue;
         if (((struct NidlObject *)other)->enemy != NIDL_ARENA) continue;
@@ -412,10 +406,9 @@ void ArenaGo(struct Object *boss) {
     struct Task *t = &gTasks[0];
     u8 n;
 
-    for (n = 0; n < MAX_TASK_NUM && t->next; n++) {
+    FOR_EACH_TASK(t, n) {
         struct Object *other;
 
-        t = (struct Task *)(IWRAM_START + t->next);
         other = TaskGetStructPtr(t);
         if (other->base.header.kind != 1 || other->type != NIDL_TYPE || other->base.roomId != boss->base.roomId) continue;
         if (((struct NidlObject *)other)->enemy == NIDL_ARENA) ((struct Arena *)other)->go = TRUE;
