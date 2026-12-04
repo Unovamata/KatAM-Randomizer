@@ -611,7 +611,7 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     stage carries its key (the gimmick list's header byte 1); a room of another key ends it. 37 stages have one; 6-5 has bit-4
     Squeaks but no big chest (its chase starts some other way on the DS, not traced), so it has no wall. The bit-4 chests (the
     chase's: 22, 5 of them Ability Scrolls, 5 Vitality halves, the rest food and 1UPs) are gimmicks `0xF6` (`ChaseChest()`,
-    `AddChaseEntries()`): in no object list, the entry holds the chest's template's fields (item, number, mark, half flag, type),
+    `SqueakEntryList.AddChase()`): in no object list, the entry holds the chest's template's fields (item, number, mark, half flag, type),
     and the chest is made at its spot once the chase is on, once while the room's loaded (an opened one shows open, as
     `SqueakCreateChest` makes them). The map viewer's block lists them after the finale's ways on ("CC").
   - The item maker (`0x0203B210`, item IDs 0-14: 0 nothing, 1-3 the same object with kinds 3, 1 and 2 (`0x0203A398`: 3 the 1UP),

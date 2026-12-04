@@ -420,11 +420,14 @@ namespace KatAMRandomizer {
                                              Func<string, (int index, int width, int height)?> viewBackground, ref int cursor) {
             SqueakRoomFiles f = SqueakAbilityRoomFiles(squeak);
             if (f == null) return "Squeak Squad's ability room wasn't found.";
-            SqueakMap map = new SqueakMap(SqueakUnpack(SqueakFileAnyCase(squeak, f.Map)));
+            SqueakRoom abilityRoom = SqueakRoom.Load(squeak, f);
+            SqueakMap map = abilityRoom.Map;
             SqueakTileset front = f.Front == null || SqueakFileAnyCase(squeak, f.Front) is not byte[] frontFile ? null : new SqueakTileset(frontFile);
             SqueakTileset main = f.Main == null || SqueakFileAnyCase(squeak, f.Main) is not byte[] mainFile ? null : new SqueakTileset(mainFile);
             int width = map.Width, height = map.Height;
-            (byte[] collision, List<(int x, int y)> blocks, _, _, HashSet<(int x, int y)> chains, HashSet<(int x, int y)> burnt) = SqueakRoomCollision(map);
+            byte[] collision = (byte[])abilityRoom.Cells.Collision.Clone();
+            List<(int x, int y)> blocks = abilityRoom.Cells.Blocks;
+            HashSet<(int x, int y)> chains = abilityRoom.Cells.Chains, burnt = abilityRoom.Cells.Burnt;
             if (blocks.Count > 0 || chains.Count > 0) return "Squeak Squad's ability room has blocks it shouldn't.";
             if (SqueakAbilityRoomDoor(map) is not SqueakDoor door) return "Squeak Squad's ability room has no door.";
 

@@ -168,6 +168,30 @@ struct SqueakMail {
     u8 unused;
     u8 box[SQUEAK_MAIL_GIMMICKS];
 };
+/* The rooms' logic lists' entry types (gSqueakGimmickRooms, gSqueakChaseRooms: squeak/gimmicks.c's task runs them,
+ * KatAMExpansionSqueakRooms.cs' SqueakEntryList writes them): the DS's own gimmicks the task runs (their type in the room's map),
+ * then the entries made past them. One table for both sides: build.sh writes every GIMMICK_ define here, and SQUEAK_MAIL_GIMMICKS,
+ * into KatAMExpansionCode.cs' Entries, which the C# reads (GIMMICK_CHASE_SPAWN: Entries.ChaseSpawn); keep only entry types here; */
+#define GIMMICK_BLOCKS 0x10         // A switch block group made a chain (its blocks break one after another);
+#define GIMMICK_LIGHT 0x12          // The far view's light, turned by messages;
+#define GIMMICK_QUAKE 0x13          // A quake trigger;
+#define GIMMICK_CAMERA 0x14         // A camera area (its bounds' y from the room's top: KatAMExpansionSqueakRooms.cs' SqueakGimmickEntries());
+#define GIMMICK_TRIGGER 0x15        // A trigger area;
+#define GIMMICK_RELAY 0x16          // A relay;
+#define GIMMICK_RANDOM_RELAY 0x17   // A relay to one of its targets at random;
+#define GIMMICK_STREAKS 0x18        // An effect emitter: streaks;
+#define GIMMICK_EMITTER 0x19        // An effect emitter;
+#define GIMMICK_SOUND 0x1A          // A sound emitter;
+#define GIMMICK_CHASE 0xF0          // A chase's wall ("The chases" below): its x the chest's, the room's whole height;
+#define GIMMICK_CHASE_SPAWN 0xF1    // A Squeak the chase brings: at its spot (KatAM's template spot), par[0] the character, par[1] its variant;
+#define GIMMICK_LAIR_EXIT 0xF2      // A Squeak Lair's way out: its door at its spot's cell, opened once no mini-boss is left;
+#define GIMMICK_CURRENTS 0xF3       // A room's currents (KatAMExpansionSqueakRooms.cs' SqueakCurrents()): par[0-3] its grid's address;
+#define GIMMICK_CRUMBLES 0xF4       // A room's walk-once blocks (SqueakCrumbles()): par[0-3] their list's address;
+#define GIMMICK_PHASE_WARP 0xF5     // The finale's way on from a fight (KatAMExpansionSqueakLevels.cs' SqueakPhaseWarps): par[0-1] the room, par[2-3] the cell + 1, par[4] 1 after the fight;
+#define GIMMICK_CHASE_CHEST 0xF6    // A chest the chase brings (the DS's chase-only chests): at its spot, par[0] its item, par[1] its number, par[2-3] its mark (unk16), par[4] its half flag, par[5] its type;
+#define GIMMICK_CANDLE_LIGHT 0xF7   // A room's candles' light (in the rooms with candles): CandleLight();
+#define GIMMICK_BURNS 0xF8          // A room's cells only Fire burns (SqueakBurns()): par[0-3] their list's address;
+#define GIMMICK_FUSE_WICK 0xF9      // A fuse lit from the side (SqueakFuse()): its object's template spot: FuseWick();
 struct SqueakMail *SqueakMailOf(u8 slot);
 void SqueakGimmicksLoaded(u8 playerId, u16 roomId, u8 slot);
 void SqueakSendMail(u8 slot, u8 index, u8 kind);

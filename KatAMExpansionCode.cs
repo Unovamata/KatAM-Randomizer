@@ -6,6 +6,30 @@ namespace KatAMRandomizer {
                                        int NidlCopyName, int NidlData, int SpriteTables, int AnimCount, int SpawnTable, int ObjectParameters,
                                        int ObjectParameters2, int Names, int HitFlashBranch, int NameSite1, int NameSite2,
                                        IReadOnlyDictionary<string, int> CodeSymbols, IReadOnlyDictionary<string, int> RomSymbols);
+        // squeak.h's room-logic entry types (its GIMMICK_ defines) and SQUEAK_MAIL_GIMMICKS, for KatAMExpansionSqueakRooms.cs' SqueakEntryList;
+        internal static class Entries {
+            public const byte Blocks = 0x10;
+            public const byte Light = 0x12;
+            public const byte Quake = 0x13;
+            public const byte Camera = 0x14;
+            public const byte Trigger = 0x15;
+            public const byte Relay = 0x16;
+            public const byte RandomRelay = 0x17;
+            public const byte Streaks = 0x18;
+            public const byte Emitter = 0x19;
+            public const byte Sound = 0x1A;
+            public const byte Chase = 0xF0;
+            public const byte ChaseSpawn = 0xF1;
+            public const byte LairExit = 0xF2;
+            public const byte Currents = 0xF3;
+            public const byte Crumbles = 0xF4;
+            public const byte PhaseWarp = 0xF5;
+            public const byte ChaseChest = 0xF6;
+            public const byte CandleLight = 0xF7;
+            public const byte Burns = 0xF8;
+            public const byte FuseWick = 0xF9;
+            public const int MailGimmicks = 60;
+        }
 
         static readonly byte[] Usa = {
             0x09, 0x06, 0x02, 0x1C, 0xB6, 0x32, 0x09, 0x0E, 0x12, 0x78, 0x89, 0x18, 0x83, 0x30, 0x01, 0x70, 0x70, 0x47, 0x00, 0x00, 0x00, 0xB5, 0x02, 0x1C,
