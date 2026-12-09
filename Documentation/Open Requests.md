@@ -56,7 +56,6 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
 - The owner: "When squeaks are matching a coordinate whether it is X or Y of Kirby's, they continue roaming all over the place, they
   should be intelligent enough to recognize that 'I'm on Kirby's coordinate, I should wait' this happens in room 0x496, the squeak
   presses a button but doesn't move forward as it would be the next logical step."
-- The owner: "When opening a chest on a moving platform, the sprite obtained from the chest is not following the platform."
 - The owner: "Room 0x425 has unbreakable blocks and I don't know how to break them. Tried with a couple of abilities to no avail."
   (They're the DS's riveted bricks round the chest, KatAM's metal blocks: only attacks with KatAM's heavy-hit flag break them,
   Hammer, Stone, Missile, Throw, a cannon's shot, and Metal's stomp and roll; Ninja's and Bubble's don't. Left as they are; Metal's
@@ -69,7 +68,6 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
 - The owner: "Room 0x450 boulders not moving." (Not found from the code and data: the quake triggers, their messages to the
   boulders, the slopes under them and the boulders' code are as when they were checked rolling in the emulator. Which way was Kirby
   going through the room?)
-- The owner: "If you hit a Crimp green bullet, it turns into another Crimp for whatever reason."
 - The owner: "When killing a Ninja enemy the screen vibrates double than it should."
 
 ## 4. Squeak Squad: Kirby, abilities and pedestals

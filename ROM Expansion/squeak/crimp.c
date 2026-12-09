@@ -15,7 +15,8 @@
  * (SqueakTouchesWall: whole slope cells made it cling to the air over ledges; Squeak Squad's also takes a slope under its surface,
  * not ported: its spots are all beside walls). The stage's wall-distance nudge (vtable +0x38, +0x3C) only at its spot (OutOfWall:
  * its box starts in its wall; KatAM's terrain keeps it out after that). Not ported: the rock's burst when an attack hits it
- * (KatAM's own defeat instead), and the other mode (the brain's +8 not 3; never so for this brain): A jumps off walls (2.5 up). */
+ * (KatAM's own quick defeat instead, CrimpRockInit()), and the other mode (the brain's +8 not 3; never so for this brain): A jumps
+ * off walls (2.5 up). */
 #include "../squeak.h"
 #include "random.h"
 
@@ -360,10 +361,13 @@ void CrimpRockStart(struct Object *obj) {
 
 /* CrimpRockInit(); Its box (climb.rca's second: 6 pixels either side, 5 to 15 up, from its feet); Kirby's body doesn't hurt it, nor
  * shows its HP bar (its hit handler 0x020CBDDC hands touches to 0x020B4964, which takes none: it hurts him and flies on to the
- * terrain; KatAM's touch knocked it back into its Crimp); */
+ * terrain; KatAM's touch knocked it back into its Crimp). An attack's hit ends it at once with KatAM's poof (unkC 0x800: as KatAM's
+ * enemies, sub_0809AF38's sub_0809DA30), not KatAM's knocked-back defeat, whose hurt frames are its graphics' hurt ones, the
+ * Crimp's (the owner: "If you hit a Crimp green bullet, it turns into another Crimp for whatever reason"); */
 void CrimpRockInit(struct SqueakObject *s) {
     sub_0803E2B0(&s->obj.base, -6, -10, 5, 0);
     ObjectSetBounds(&s->obj.base, -6, -10, 5, 0);
     s->obj.base.unk5C |= 0x80;
+    s->obj.base.unkC |= 0x800;
     s->obj.base.flags |= 0x1000000;
 }

@@ -78,7 +78,13 @@ and they cling from the start. Checked in the emulator (USA): all 29 Crimps in t
 room 0x422's fourth sits at (1060, 456), outside its 640-pixel room on the DS too, and never appears.
 
 Crimp's rock: its hit handler (`0x020CBDDC`) passes Kirby's touch to `0x020B4964`, which takes none: the rock hurts him and flies
-on to the terrain. KatAM's touch knocked it back into its Crimp; Kirby's body no longer hits it (as Spinni's shurikens).
+on to the terrain. KatAM's touch knocked it back into its Crimp; Kirby's body no longer hits it (as Spinni's shurikens). An
+attack's hit ends it at once with KatAM's poof (base `unkC` 0x800, as KatAM's own enemies: `sub_0809AF38` calls `sub_0809DA30`):
+KatAM's knocked-back defeat showed its graphics' hurt frames, which are Crimp's, so the rock seemed to turn into a Crimp.
+
+A chest's item popup (KatAM's `sub_0800B414` task, `sub_0800B7A4`) stays where the chest opened, KatAM's chests never moving; a
+Squeak Squad chest's popup moves as its chest does (`chest.c`'s `SqueakPopupFollow()`), so the item rises with a chest a moving
+platform carries.
 
 ### Inhaled, bitten and thrown
 
