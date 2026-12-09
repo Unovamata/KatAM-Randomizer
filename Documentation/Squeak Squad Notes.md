@@ -1035,7 +1035,12 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     type 0x2C, the first byte their variant (Daroach's scene: his second byte his facing); mid-bosses and bosses
     (`SqueakBosses`, and KatAM's own Mr. Frosty, Bonkers, Box Boxer, Boxy) their mini-boss type, after an arena object
     (`enemies/arena.c`, NiDL's type) holding the camera on their screen (`SqueakArena()`: across a room two screens wide at
-    most, else round the spot; 32 pixels of floor under it; from Kirby's first frame in a room a screen big, 288 by 240).
+    most, else round the spot; 32 pixels of floor under it; from Kirby's first frame in a room a screen big, 288 by 240). Where
+    a camera area (0x14) holds the spot, the screen is inside its bounds, their y up from the room's bottom as everywhere (read
+    from the top, 2-6-2's (x 448 to 704, its chamber up to the pillar) was missed and 2-3-5's screen sank under its floor). A
+    stage's mid-boss's fight (no lair's, no boss's) starts only once a Kirby on its screen sees its spot, nothing solid between
+    them (`enemies/arena.c`'s `ARENA_SIGHT`): its screen also takes in the caves, shafts and water under its floor (1-3-3's
+    shaft, 3-2-4's channel under a solid floor, 8-3-2's cave), where the lock held Kirby away from the fight.
     0x3D with its second byte 1 is Dark Daroach; Dark Nebula's coming (0x46) is left out (his fight's port, 0x3F, does both).
     Items: 1UPs (kinds 1, 3), Invincible Candy (4), Maximum Tomato (5), Meat (6), Pep Brew (7), Cherry (8, and the "?" 0x15),
     taken once per visit (rooms.c's kinds 5-7); an ability (kinds 0x17 on, or a floating bubble's 0/1 and ability) is the
