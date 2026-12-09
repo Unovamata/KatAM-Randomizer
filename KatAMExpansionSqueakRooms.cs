@@ -360,13 +360,38 @@ namespace KatAMRandomizer {
             return new SqueakMap(data);
         }
 
+        /* SqueakDoorPockets(); The star blocks on a DS door's cell and the cell over it (a door the DS walls in: 1-6-3's at 79, 5, room 0x423,
+         * behind a 10 by 4 wall of them; 3-3-3's, 7-6-8's, 8-2-3's): left open, a pocket in the wall, KatAM landing Kirby in the door's
+         * cell from the room it leads to (inside the block, he went through the floor: the owner, "Going back to 0x423 from the end
+         * door makes Kirby clip through the ground, that needs to be fixed. You can remove the blocks blocking the door"); the rest of
+         * the wall stays, broken as before to reach the door. SqueakRoomCollision() leaves them open, SqueakDrawn() draws them
+         * without the block; */
+        static HashSet<(int x, int y)> SqueakDoorPockets(SqueakMap map) {
+            HashSet<(int x, int y)> pockets = new HashSet<(int, int)>();
+            foreach (SqueakDoor door in map.Doors()) {
+                if (door.Kind == SqueakStartKind || door.Room == SqueakNoRoom) continue;
+                for (int y = door.Y; y >= door.Y - 1 && y >= 0; y--)
+                    if (door.X < map.Width && y < map.Height && map.Front(door.X, y) is { Air: false, Chained: false, Burnable: false } word
+                        && word.Family != SqueakWord.StakeFamily && SqueakCollision(SqueakCellWord(map, door.X, y)) == KatAMStarBlock)
+                        pockets.Add((door.X, y));
+            }
+            return pockets;
+        }
+
         /* SqueakDrawn(); A room's map as its tiles are drawn (the tiles' jobs and its writer alike): a nest, the DS's own, on each of its DS
          * doors into a Squeak Lair, and no black doorway in a lair (SqueakNests()); no goal door's wide doorway (SqueakGoalDoorways());
+         * no star block on a door (SqueakDoorPockets());
          * Yadgaine's room without its shell (SqueakNoShell()); */
         static SqueakMap SqueakDrawn(SqueakRoom room, int number, IReadOnlyList<SqueakLairPlan> lairs) {
             SqueakRoomFiles f = room.Files;
             SqueakMap drawn = SqueakGoalDoorways(SqueakNests(room.Map, lairs.Where(l => l.FromRoom == number).Select(l => (l.FromX, l.FromY)),
                                                              lairs.Any(l => l.Room == number)));
+            HashSet<(int x, int y)> pockets = SqueakDoorPockets(room.Map);
+            if (pockets.Count > 0) {
+                byte[] data = (byte[])drawn.Data.Clone();
+                foreach ((int x, int y) in pockets) WriteShort(data, drawn.Section(3) + (y * drawn.Width + x) * 2, 0);
+                drawn = new SqueakMap(data);
+            }
             return (f.Area, f.Stage, f.Index) == SqueakShellRoom ? SqueakNoShell(drawn) : drawn;
         }
 
@@ -1290,6 +1315,8 @@ namespace KatAMRandomizer {
             HashSet<(int x, int y)> chains = new HashSet<(int, int)>(), burnt = new HashSet<(int, int)>(), loose = new HashSet<(int, int)>(),
                                     looseFloors = new HashSet<(int, int)>();
             List<List<(int x, int y)>> chainList = new List<List<(int x, int y)>>();
+            HashSet<(int x, int y)> pockets = SqueakDoorPockets(map);
+            HashSet<(int x, int y)> doorCells = map.Doors().Select(d => (d.X, d.Y)).ToHashSet();
             /* (the cells fire burns, flagged 0x800, with their candles, aren't bomb chains: 4-2-3's burnable log bridges between its towers'
              * sealed parts and the wall walling its start in, Fire's on the DS; as bomb blocks they opened the towers to the levels' planner,
              * whose route then ran through parts Kirby couldn't reach: they're star blocks, below); */
@@ -1369,6 +1396,17 @@ namespace KatAMRandomizer {
                         burnt.Add((x, y));
                         continue;
                     }
+                    /* (the open cell over one only Fire burns, flagged to burn with it, where the main grid draws the log's top (its bumps
+                     * over the cell's bottom: 2-6-1's logs, room 0x45E): it goes with the log, a block record leaving it as it is, drawn
+                     * with the third layer (squeak/cells.c's Burns(); the owner, "leaving behind some tiles when burning things"); */
+                    if (value == KatAMAir && frontWord.Burnable && map.Block(4, x, y) != 0 && y + 1 < height && fireOnly.Contains((x, y + 1))
+                        && map.Front(x, y + 1).Burnable && !doorCells.Contains((x, y))) {
+                        blocks.Add((x, y));
+                        blockValues.Add(value);
+                        leaves.Add(value);
+                        burnt.Add((x, y));
+                        continue;
+                    }
                     bool burns = (frontWord.Burnable || loose.Contains((x, y))) && value != KatAMAir;
                     /* (only Fire burns them where no DS door needs them gone (SqueakFireOnly()): the DS's own cell, solid or a thin floor (4-1-1's
                      * leafy walls and log bridge: the owner, "Room 0x4AC gimmick is not implemented and it has incorrect collisions, and
@@ -1425,10 +1463,16 @@ namespace KatAMRandomizer {
                     if (frontWord.Solid && frontWord.Family == 0 && value == KatAMSolid)
                         value = collision[y * width + x] = KatAMMetalBlock;
                     if (value is not (KatAMStarBlock or KatAMMetalBlock)) continue;
+                    byte left = !frontWord.Air ? SqueakCollision(mainWord) : KatAMStarBlock;
+                    left = left is not (KatAMStarBlock or KatAMMetalBlock) ? left : word.Water ? KatAMWater : KatAMAir;
+                    // (a star block on a DS door or over it: open from the start, SqueakDoorPockets());
+                    if (value == KatAMStarBlock && pockets.Contains((x, y))) {
+                        collision[y * width + x] = left;
+                        continue;
+                    }
                     blocks.Add((x, y));
                     blockValues.Add(value);
-                    byte left = !frontWord.Air ? SqueakCollision(mainWord) : KatAMStarBlock;
-                    leaves.Add(left is not (KatAMStarBlock or KatAMMetalBlock) ? left : word.Water ? KatAMWater : KatAMAir);
+                    leaves.Add(left);
                 }
             /* (the big star blocks, the blocks grid's block 5: 2 by 2 cells, its front blocks 0x2E0, 0x2E1 over 0x300, 0x301, side by side in
              * rows of up to 5 (2-6-4's, 8-1-11's); each KatAM's star block, a hit on one cell broke that cell alone, its 3 others' look

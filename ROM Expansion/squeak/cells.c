@@ -135,8 +135,9 @@ void Crumbles(struct SqueakLogic *l, const struct SqueakGimmickEntry *e) {
  * floors as on the DS, each with a block record; the owner, "Room 0x4AC gimmick is not implemented and it has incorrect collisions,
  * and platforms are destructible"): a Kirby's fire touching one (Fire's breath, its puffs reaching BURN_REACH pixels ahead of him:
  * his state ScrollBreath's, scrolls.c; Burning's dash, his body's attack fire's, unk68's 0x100) sets it burning, gone BURN_WAIT
- * frames on (its record applied, the burning sound), and the fire takes the cells of the list beside it BURN_SPREAD frames after, as
- * the DS's flames run along its bridges; */
+ * frames on (its record applied, the burning sound; the open cell over it, where the main grid draws the log's top, with it: its own
+ * record, KatAMExpansionSqueakRooms.cs), and the fire takes the cells of the list beside it BURN_SPREAD frames after, as the DS's
+ * flames run along its bridges; */
 #define BURN_REACH 48
 #define BURN_WAIT 12
 #define BURN_SPREAD 8
@@ -193,6 +194,9 @@ void Burns(struct SqueakLogic *l, const struct SqueakGimmickEntry *e) {
 
         if (GetCollisionTile(p, x, y) == 0 || (record = CellRecord(p, x, y)) == NULL) continue;
         sub_08001408(p, (struct Unk_0888562C *)record, NULL, NULL);
+        // (the log's top, drawn in the open cell over it, with its own record: it goes too, as BoulderBreakUnder()'s ledges');
+        if (y > 0 && GetCollisionTile(p, x, y - 1) == 0 && (record = CellRecord(p, x, y - 1)) != NULL)
+            sub_08001408(p, (struct Unk_0888562C *)record, NULL, NULL);
         l->base.x = (x * 16 + 8) << 8;
         l->base.y = (y * 16 + 8) << 8;
         sub_08089864(&l->base, 4, 0, 0);

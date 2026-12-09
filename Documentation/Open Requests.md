@@ -59,17 +59,18 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   should be intelligent enough to recognize that 'I'm on Kirby's coordinate, I should wait' this happens in room 0x496, the squeak
   presses a button but doesn't move forward as it would be the next logical step."
 - The owner: "When opening a chest on a moving platform, the sprite obtained from the chest is not following the platform."
-- The owner: "Room 0x427 bomb blocks make background tiles disappear, I told you this shouldn't happen ever. Check all rooms with Bomb
-  Blocks until this is fixed for good." (Their picture: a tower's bricks gone to the sky below the broken chain.) And: "Room 0x432
-  has the same problem with bomb blocks and tiles."
-- The owner: "Room 0x451 messy tiles with the bomb object. Check the DS layout to see how the room looks when the bomb is destroyed."
-- The owner: "Going back to 0x423 from the end door makes Kirby clip through the ground, that needs to be fixed. You can remove the
-  blocks blocking the door or destroy these when Kirby enters the room."
 - The owner: "Room 0x425 has unbreakable blocks and I don't know how to break them. Tried with a couple of abilities to no avail."
+  (They're the DS's riveted bricks round the chest, KatAM's metal blocks: only attacks with KatAM's heavy-hit flag break them,
+  Hammer, Stone, Missile, Throw, a cannon's shot, and Metal's stomp and roll; Ninja's and Bubble's don't. Left as they are; Metal's
+  falling breaking them is under section 4.)
 - The owner: "Room 0x45E when burning the white smoke never leaves when activating the fire capsule thing. Room is very laggy in
   general in some sections while also leaving behind some tiles when burning things. There's even a fire capsule that doesn't do
-  anything."
-- The owner: "Room 0x450 boulders not moving."
+  anything." (The tiles left behind are fixed: the logs' tops in the open cells over them now burn with them. Still open: the
+  smoke (is it the grey charred log the first bridge turns into? The DS's third layer draws it there, and its main grid keeps the
+  bridge solid), the lag, and the flame block at 95, 9, which touches no log, as on the DS.)
+- The owner: "Room 0x450 boulders not moving." (Not found from the code and data: the quake triggers, their messages to the
+  boulders, the slopes under them and the boulders' code are as when they were checked rolling in the emulator. Which way was Kirby
+  going through the room?)
 - The owner: "If you hit a Crimp green bullet, it turns into another Crimp for whatever reason."
 - The owner: "When killing a Ninja enemy the screen vibrates double than it should."
 
