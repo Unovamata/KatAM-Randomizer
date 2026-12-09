@@ -14,6 +14,9 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   dropped 5 frames each, in one burst, 8 before. 0x48B itself not measured.)
 - The owner: "Squeak lairs are very prone to lag and garbage tiles." (Garbage tiles not reproduced: six lairs' fights, every
   sprite's VRAM its own, the heap at most 338 of 512. Room 0x49C's garbled sprites were the gimmicks' VRAM, fixed.)
+- The owner: "Room 0x466 heavy lag."
+- The owner: "There's sometimes sound corruption and heavy lag. The room 0x451 started playing corrupted sounds and lag like crazy until
+  the framerate fixed itself. I had the screen paused and it started doing that."
 
 ## 2. Squeak Squad: bosses
 - The owner: "Is the beam supposed to be this thin?" (Daroach's beam: drawn as dancho01.mca's beam composite, about 10 pixels high,
@@ -24,6 +27,8 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
 - The owner: "Some of the boss rooms have the camera locked in/zoomed in closer than they should, cutting away some details of the map."
   (Every Squeak boss's fight is held to KatAM's 240x160, the DS's arena being 256x192; widening the area lets the camera scroll, but
   the bosses place their moves from the camera, Dark Nebula's from its middle: which rooms cut what, wanted.)
+- The owner: "Room 0x45F Minibosses cameras are STILL locking incorrectly. Check all minibosses and correct this. Even, I'm away from
+  the Minibosses area but the camera locked onto him and now I'm trapped and need to go out and battle it. That's an absolute mess."
 
 ## 3. Squeak Squad: rooms and objects
 - The owner: "The squeaker with the chest in 0x4EF runs its animation and then just disappears for whatever reason." (Changed: a
@@ -53,6 +58,20 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
 - The owner: "When squeaks are matching a coordinate whether it is X or Y of Kirby's, they continue roaming all over the place, they
   should be intelligent enough to recognize that 'I'm on Kirby's coordinate, I should wait' this happens in room 0x496, the squeak
   presses a button but doesn't move forward as it would be the next logical step."
+- The owner: "When opening a chest on a moving platform, the sprite obtained from the chest is not following the platform."
+- The owner: "Room 0x427 bomb blocks make background tiles disappear, I told you this shouldn't happen ever. Check all rooms with Bomb
+  Blocks until this is fixed for good." (Their picture: a tower's bricks gone to the sky below the broken chain.) And: "Room 0x432
+  has the same problem with bomb blocks and tiles."
+- The owner: "Room 0x451 messy tiles with the bomb object. Check the DS layout to see how the room looks when the bomb is destroyed."
+- The owner: "Going back to 0x423 from the end door makes Kirby clip through the ground, that needs to be fixed. You can remove the
+  blocks blocking the door or destroy these when Kirby enters the room."
+- The owner: "Room 0x425 has unbreakable blocks and I don't know how to break them. Tried with a couple of abilities to no avail."
+- The owner: "Room 0x45E when burning the white smoke never leaves when activating the fire capsule thing. Room is very laggy in
+  general in some sections while also leaving behind some tiles when burning things. There's even a fire capsule that doesn't do
+  anything."
+- The owner: "Room 0x450 boulders not moving."
+- The owner: "If you hit a Crimp green bullet, it turns into another Crimp for whatever reason."
+- The owner: "When killing a Ninja enemy the screen vibrates double than it should."
 
 ## 4. Squeak Squad: Kirby, abilities and pedestals
 - The owner: "Scroll abilities don't seem to be upgrading, I got the Ice Scroll and the Ice ability is the same as ever." (Checked in
@@ -71,3 +90,21 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   does Tedhaun, which gives Ghost on the DS.)
 - The owner: "Do Ice abilities can put out fire objects in the original Squeak Squad." (Done for the candles: a lit one goes out at an
   Ice Kirby's attack. The lava rooms' fire columns burn on their timers as before: does the DS's Ice put those out too?)
+- The owner: "Replace the SS ability portraits with their actual icon in the DS rendition."
+- The owner: "When kirby turns into one of thee custom abilities from SS, Kirby does a smooch like sprite instead of the expected
+  sprite."
+- The owner: "Kirby ability Ninja shows garbled tiles."
+- The owner: "If you hit an enemy with a ninja star and the enemy dies, the star stays stuck in the place it hit."
+- The owner: "When using the Ninja's blade attack, sound bugs out and the hit SFX starts sounding like a thousand times."
+- The owner: "Does metal have any attacks whatsoever?"
+- The owner: "When walking with metal, the screen vibrates like crazy at times."
+- The owner: "Metal should break stakes and metallic blocks when falling as it makes the most sense."
+- The owner: "When kirby is jumping with bubble, bubbles are misplaced." And: "Running with Bubble looks very weird."
+- The owner: "Hammer on 0x464 makes the screen vibrate like crazy."
+
+## 5. Hubs and the map tracker
+- The owner: "In SS's hub, the yellow mirror is a 1 way mirror."
+- The owner: "In the KatAM's hub, the SS door should be either in the position where the NiDL door is if there's no NiDL expansion or
+  next to the NiDL door if there's a NiDL expansion."
+- The owner: "The NiDL initial door should be Kirby pink."
+- The owner: "The map tracker should use KatAM arrow sprites instead, no need to reinvent the wheel with custom arrows."

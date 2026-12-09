@@ -1083,9 +1083,14 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     that's gimmick 0x10 (`0x02223900`) clears its group (3-4-8's switch by the tower names index 5, the group in the beam over
     it); the switch rises again once its targets are done, and pressed again toggles them back. Groups with none of these (the
     2-cell ones in the stages' last rooms, 2-4-1's floor over its hidden way) are a Bomb's blast's. In KatAM: chains (the bomb
-    block and a stake 0xF1, the blocks 0xF2, the air cells 0xF3), each broken cell drawn empty (the DS clears both grids and
-    shows the third layer there: 1-1-4's grass, 3-4-7's tower bricks, room 0x495, which looked solid with no collision; the
-    owner chose "Draw them empty"), and the switches chest.c's SqueakCreateSwitch (KatAMExpansionSqueakRooms.cs): pressed by a
+    block and a stake 0xF1, the blocks 0xF2, the air cells 0xF3), each broken cell drawn as the DS draws it: the DS clears both
+    grids and shows the third layer there (1-1-4's grass, 1-6-7's tower bricks, 2-4-2's passages, 3-4-7's tower column), drawn
+    over the nearest open cell's look where the third layer is empty (`SqueakBrokenLooks()`), and a link (0xF3, air in both
+    grids: 2-1-4's under its floor have the walls' blocks in the third layer) keeping its own look. (Drawn empty first, the
+    owner's choice for 3-4-7's column, room 0x495, which looked solid with no collision; then the owner: "background tiles are
+    behind bomb block chains always", and "Room 0x427 bomb blocks make background tiles disappear, I told you this shouldn't
+    happen ever. Check all rooms with Bomb Blocks": all 77 rooms with chains checked, each chain's area drawn before and after.)
+    The switches are chest.c's SqueakCreateSwitch (KatAMExpansionSqueakRooms.cs): pressed by a
     Kirby touching it or by an attack on it, a thrown one too (the owner: "If I throw a knife at them, they do not activate which
     this doesn't happen in KatAM"; squeak/props.c's SqueakCreateButton(): the item holders' kind 1 | 0x80, harmless, unk68 0,
     and the holders' flags, not the hammer peg's 0x18B00, with which KatAM's collision pass never paired an attack with it; not

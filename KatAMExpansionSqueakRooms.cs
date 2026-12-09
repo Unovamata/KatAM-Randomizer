@@ -575,6 +575,42 @@ namespace KatAMRandomizer {
             return best.palettes == null ? (null, null) : (best.palettes, best.setPalette);
         }
 
+        /* SqueakBrokenLooks(); A bomb chain's or a switch group's broken cell's look (ConvertSqueakForeground()'s `emptied`), quarter by
+         * quarter: the third layer the DS swaps in there (the background behind the chain: 1-6-7's tower bricks, room 0x427; 2-4-2's
+         * passages behind its walls, 0x451; the owner: "background tiles are behind bomb block chains always", and of 0x427's tower
+         * gone to the sky, "bomb blocks make background tiles disappear, I told you this shouldn't happen ever"), over what shows
+         * where it's empty: the main layer's look of the nearest open cell (air or water, not a broken one) within
+         * SqueakBackdropReach cells, an even number of cells off first (the walls' patterns two cells wide), the room's backdrop
+         * there; none, empty (drawn empty, the far view showed through the room's walls: the owner, "With bomb blocks, some rooms
+         * get their background destroyed"). (3-4-7's tower column, room 0x495, is the third layer's too: the owner once chose
+         * "Draw them empty" for it, as it looked solid with no collision, before asking for the background always); */
+        static Func<(int x, int y), int, int[]> SqueakBrokenLooks(SqueakMap map, SqueakTileset front, SqueakTileset main, IReadOnlySet<(int x, int y)> broken) {
+            int[] blank = Enumerable.Repeat(-1, 64).ToArray();
+            Dictionary<(int x, int y), (int x, int y)?> donors = new Dictionary<(int, int), (int, int)?>();
+            (int x, int y)? Donor((int x, int y) b) {
+                if (donors.TryGetValue(b, out var known)) return known;
+                bool OpenCell(int cx, int cy) => cx >= 0 && cy >= 0 && cx < map.Width && cy < map.Height && !broken.Contains((cx, cy))
+                                                 && SqueakCollision(SqueakCellWord(map, cx, cy)) is KatAMAir or KatAMWater;
+                (int x, int y)? found = null;
+                for (int pass = 0; pass < 2 && found == null; pass++)
+                    for (int r = 1; r <= SqueakBackdropReach && found == null; r++)
+                        for (int dy = -r; dy <= r && found == null; dy++)
+                            for (int dx = -r; dx <= r && found == null; dx++)
+                                if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && (pass == 1 || (dx & 1) == 0 && (dy & 1) == 0) && OpenCell(b.x + dx, b.y + dy))
+                                    found = (b.x + dx, b.y + dy);
+                return donors[b] = found;
+            }
+            return (b, q) => {
+                // (a link of the chain, air in both grids (SqueakRoomCollision()'s 0xF3): nothing there breaks, its look stays (2-1-4's links
+                // under its floor, room 0x432, have the walls' blocks in the third layer; drawn from a neighbour, 2-4-2's passages, 0x451,
+                // came out messy: the owner, "Room 0x451 messy tiles with the bomb object"));
+                if (map.Front(b.x, b.y).Air && map.Main(b.x, b.y).Air) return SqueakRoomTile(map, front, main, b.x * 2 + (q & 1), b.y * 2 + q / 2);
+                int[] under = Donor(b) is (int x, int y) d ? SqueakRoomTile(map, front, main, d.x * 2 + (q & 1), d.y * 2 + q / 2, true) : blank;
+                int[] third = SqueakRoomTile(map, front, main, b.x * 2 + (q & 1), b.y * 2 + q / 2, true, null, true);
+                return third.Select((c, i) => c >= 0 ? c : under[i]).ToArray();
+            };
+        }
+
         /* ConvertSqueakForeground(); A room's three layers as KatAM's one foreground: each 8-pixel tile drawn whole (SqueakRoomTile()),
          * the same pictures (flipped too) one tile; the animated ones a tile of their own, with every frame (Animations). Its colors go into KatAM's 6 palettes of 15 (SqueakPackPalettes()); where they
          * don't fit, the two closest colors become one (the less used takes the other's) until they do, then the colors those merges
@@ -657,34 +693,12 @@ namespace KatAMRandomizer {
             int[] slotCount = new int[slotTiles];
             foreach ((int timing, int slot) c in cellSlot) if (c.timing >= 0) slotCount[slotIndex[c]]++;
             bare ??= new List<(int, int)>();
-            /* (a bomb chain's or a switch group's broken cell (`emptied`) not drawn with the third layer the DS swaps in: what was
-             * left looked solid and had no collision, 3-4-7's tower bricks (room 0x495) once its chain went; the owner: "Draw them
-             * empty". Nor empty: the far view showed through the room's walls, the owner: "With bomb blocks, some rooms get their
-             * background destroyed [...] background tiles are behind bomb block chains always". It takes the main layer's look of the
-             * nearest open cell (air or water, not a broken one) within SqueakBackdropReach cells, an even number of cells off first
-             * (the walls' patterns two cells wide), the room's backdrop there; none, empty); */
-            int[] blank = Enumerable.Repeat(-1, 64).ToArray();
             HashSet<(int x, int y)> broken = (bare ?? new List<(int, int)>()).Concat(emptied ?? new HashSet<(int, int)>()).ToHashSet();
-            Dictionary<(int x, int y), (int x, int y)?> donors = new Dictionary<(int, int), (int, int)?>();
-            (int x, int y)? Donor((int x, int y) b) {
-                if (donors.TryGetValue(b, out var known)) return known;
-                bool OpenCell(int cx, int cy) => cx >= 0 && cy >= 0 && cx < map.Width && cy < map.Height && !broken.Contains((cx, cy))
-                                                 && SqueakCollision(SqueakCellWord(map, cx, cy)) is KatAMAir or KatAMWater;
-                (int x, int y)? found = null;
-                for (int pass = 0; pass < 2 && found == null; pass++)
-                    for (int r = 1; r <= SqueakBackdropReach && found == null; r++)
-                        for (int dy = -r; dy <= r && found == null; dy++)
-                            for (int dx = -r; dx <= r && found == null; dx++)
-                                if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && (pass == 1 || (dx & 1) == 0 && (dy & 1) == 0) && OpenCell(b.x + dx, b.y + dy))
-                                    found = (b.x + dx, b.y + dy);
-                return donors[b] = found;
-            }
-            int[] Backdrop((int x, int y) b, int q) => Donor(b) is (int x, int y) d
-                ? SqueakRoomTile(map, front, main, d.x * 2 + (q & 1), d.y * 2 + q / 2, true) : blank;
+            Func<(int x, int y), int, int[]> BrokenLook = SqueakBrokenLooks(map, front, main, broken);
             // (then each tunnel cell's 16 looks, SqueakTunnels(): its front block each of the DS's tunnel pieces 0-15 in turn (the clouds'
             // 0x40-0x4F), and its look mended (a cloud cell's block 0x60; else as it is));
             tunnels ??= new List<(int, int, int, int)>();
-            int[] barePicture = bare.SelectMany(b => Enumerable.Range(0, 4).Select(q => Picture(emptied?.Contains(b) == true ? Backdrop(b, q)
+            int[] barePicture = bare.SelectMany(b => Enumerable.Range(0, 4).Select(q => Picture(emptied?.Contains(b) == true ? BrokenLook(b, q)
                 : SqueakRoomTile(map, front, main, b.x * 2 + (q & 1), b.y * 2 + q / 2, true, null, cleared?.Contains(b) == true))))
                 .Concat(tunnels.SelectMany(t => Enumerable.Range(0, SqueakTunnelPictures).SelectMany(look => Enumerable.Range(0, 4)
                     .Select(q => Picture(SqueakRoomTile(map, front, main, t.x * 2 + (q & 1), t.y * 2 + q / 2, false, null, false, 0,
@@ -1259,7 +1273,7 @@ namespace KatAMRandomizer {
 
         /* SqueakRoomCollision(); A room's KatAM collision, its breakable blocks (star blocks, and the bricks and metal blocks: KatAM's metal
          * blocks, see SqueakTurnCannon), each one's value and what it leaves (the main grid's cell, the DS's once the block's is cleared,
-         * unless that's a block too: then air, water in water), and the cells of its bomb chains (`chains`, drawn empty once broken).
+         * unless that's a block too: then air, water in water), and the cells of its bomb chains (`chains`, drawn with what the DS shows behind them once broken: SqueakBrokenLooks()).
          * A bomb chain is the blocks grid's cells flagged 0x1000 (set off by a bomb block), touching each other, with a bomb block among
          * them (the grid's solid cell flagged so, top byte 0x38: 1-1-4's, under its wall of grey blocks) or a stake beside them (the
          * grid's 0x39 solids, all 13 of them beside one: 2-6-2's walls its door in): KatAM's bomb block 0xF1 there (a stake's too),
