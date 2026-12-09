@@ -207,6 +207,49 @@ static void NidlMapAfter(struct Chest *chest, u32 katamMap) {
     }
 }
 
+/* SqueakPopupFollow(); A Squeak Squad chest's item popup, each frame: moved as far as its chest moved since the last (a chest a
+ * moving platform carries, squeak/platforms.c; the owner: "When opening a chest on a moving platform, the sprite obtained from the
+ * chest is not following the platform": KatAM's popup, sub_0800B7A4, stays where the chest opened, KatAM's chests never moving),
+ * then its own frame (KatAM's, or NidlMapPopup, NidlScrollPopup: POPUP_MAIN, its spare bytes 2-5); the chest's spot last frame in
+ * its fillerB4's 16-23 (HELD_* take 0-12, before it's let out); none once the chest's gone, as KatAM's popup lets go of it; */
+#define POPUP_MAIN(popup) (*(TaskMain *)&(popup)->filler52[2])
+#define CHEST_WAS_X(chest) (*(s32 *)&(chest)->fillerB4[16])
+#define CHEST_WAS_Y(chest) (*(s32 *)&(chest)->fillerB4[20])
+
+static void SqueakPopupFollow(void) {
+    struct ChestItemPopup *popup = TaskGetStructPtr(gCurTask);
+    struct Chest *chest = popup->effectObject.parent;
+
+    if (chest != NULL && !(chest->obj.base.header.kind && (chest->obj.base.flags & 0x1000))) {
+        popup->effectObject.x += chest->obj.base.x - CHEST_WAS_X(chest);
+        popup->effectObject.y += chest->obj.base.y - CHEST_WAS_Y(chest);
+        CHEST_WAS_X(chest) = chest->obj.base.x;
+        CHEST_WAS_Y(chest) = chest->obj.base.y;
+    }
+    POPUP_MAIN(popup)();
+}
+
+// SqueakPopupFollowStart(); The popup the game made on opening the chest (sub_0800B414's task) follows it (SqueakPopupFollow());
+static void SqueakPopupFollowStart(struct Chest *chest) {
+    u8 i;
+
+    for (i = 0; i < MAX_TASK_NUM; i++) {
+        struct Task *task = &gTasks[i];
+        struct ChestItemPopup *popup;
+
+        if (task->main != sub_0800B7A4 && task->main != NidlMapPopup && task->main != NidlScrollPopup)
+            continue;
+        popup = TaskGetStructPtr(task);
+        if (popup->unk4C != chest)
+            continue;
+        POPUP_MAIN(popup) = task->main;
+        CHEST_WAS_X(chest) = chest->obj.base.x;
+        CHEST_WAS_Y(chest) = chest->obj.base.y;
+        task->main = SqueakPopupFollow;
+        break;
+    }
+}
+
 // NidlChestOpened(); Open and emptied, as the game's own chests once their item is out (sub_0800BD9C);
 static void NidlChestOpened(struct Chest *chest) {
     chest->obj.base.flags |= 4;
@@ -259,6 +302,7 @@ void NidlChestOpen(struct Chest *chest) {
         }
         if (katamMap != 0)
             NidlMapAfter(chest, katamMap);
+        SqueakPopupFollowStart(chest);
         return;
     }
     if (shard >= 8) {
