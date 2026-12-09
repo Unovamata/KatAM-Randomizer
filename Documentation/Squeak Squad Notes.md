@@ -889,6 +889,17 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     the camera's top). First it rolled toward Kirby on flat ground, out of its pocket, and burst on the pocket's wall; then it
     took a wall it touched for higher ground and turned back: both fixed. Europe: 2-4-1's the same (it rolls down and hits Kirby).
     Not checked: 4-3-2's and 8-2-4's, Japan's boulders in the emulator.
+    Since the owner's "Boulders should be moving always, not only when Kirby passes a certain part of the map": every boulder
+    is made as the room loads (template byte 5 set: KatAM makes it wherever the camera is) and rolls from the start (one placed over the room's top, 4-6-7's in room 0x4C1, still waits for its trigger, or its
+    three would drop in at once), and once burst, fallen out of the room or wedged (8 frames rolling without moving: 0x4E4's
+    spun in a dip) it comes again from its spot 120 frames later, when that spot is out of the camera's view. It is the same
+    object each time, so a room never holds more boulders than it starts with. Its quakes, sound and puff only play when it's
+    in view (KatAM's shake and object sounds take the whole room). Room 0x451's rose: KatAM's terrain shifts a box whose top is
+    over the room's top down into the room before testing, so the ball resting in 0x451's shaft (56 pixels high, the ball 58)
+    was pushed out of the floor each frame; its box's top is now kept inside the room (`BoulderBoxTop()`). Checked in the GBA
+    emulator (USA): 0x450's first boulder rolls from the start, bursts and comes back again and again over 1200 frames; 0x451's
+    now rest in their pockets instead of rising; 0x4E4's rolls back and forth in its dip. Kirby running and attacking round 0x451
+    for 2 minutes: no lag, 2 to 4 objects.
     The ledges they break: a group of the blocks grid's cells flagged 0x1000 with no bomb block, switch or stake (a "loose" group,
     what the DS's boulders set off) whose main cells are thin floors (8-4-4's ledges down the dark star's shaft, 4-6-7's, 8-1-10's,
     8-2-4's) stays thin floors, as the DS's main grid has them, each cell with a block record (its look gone, air left), and the open
@@ -1108,6 +1119,12 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     owner's choice for 3-4-7's column, room 0x495, which looked solid with no collision; then the owner: "background tiles are
     behind bomb block chains always", and "Room 0x427 bomb blocks make background tiles disappear, I told you this shouldn't
     happen ever. Check all rooms with Bomb Blocks": all 77 rooms with chains checked, each chain's area drawn before and after.)
+    The nearest open cell's look isn't always the right one: taken blindly it hung squares of wall in open passages (5-3-x's
+    broken bridge, room 0x4F9; 0x5B6, 0x50D, 0x570, 0x5B5). So a chain cell drawn that way that ends up much fuller than the
+    cells round it once all are broken (its share of empty pixels over half below theirs) is drawn with only its third layer,
+    the far view showing round it, a few rounds until nothing changes (the owner: "I found more bomb block tile corruptions, fix
+    this for real"). Checked by drawing every chain cell's look against its 8 neighbours in every ported room: 33 such cells in
+    17 rooms before, 22 in 11 after, every one left the third layer's own drawing or a link's look.
     The switches are chest.c's SqueakCreateSwitch (KatAMExpansionSqueakRooms.cs): pressed by a
     Kirby touching it or by an attack on it, a thrown one too (the owner: "If I throw a knife at them, they do not activate which
     this doesn't happen in KatAM"; squeak/props.c's SqueakCreateButton(): the item holders' kind 1 | 0x80, harmless, unk68 0,
@@ -2000,6 +2017,11 @@ gets one (`KatAMExpansionSqueakSound.cs`'s `Block()`; every converted song scann
   system's handle `[0x02185BA4]`, id); `0x02013EE8` itself is `0x020B0604` on the object's handle.
 - In KatAM (`KatAMExpansionSqueakSound.cs`): the 43 music ids, then the 760 sound ids, follow NiDL's songs in KatAM's grown song
   table (`gExpansionSongs[1]` the first); a sound id that names no sequence is an empty song.
+- **The silent sample** (a voice for the keys a bank leaves out, every drum kit's voice 0 among them) is written in full: one
+  sample of 0, no loop. Its header was left as the free space it took, 0xFF: it read as a looping sample whose loop starts at
+  0xFFFFFFFF, before its own data, so the mixer looped outside it whenever a song struck such a key (every converted song's
+  drum kit points its voice 0 there). A possible cause of the owner's "sound corruption" in rooms 0x451 and 0x4E3, which was
+  never heard in the emulator.
 
 ## Test harness (DS emulator)
 
