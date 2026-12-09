@@ -42,7 +42,7 @@ namespace KatAMRandomizer {
          * leads to Prism Plains 1's start, the way in, as the NiDL hub's golden one (both ways: a mirror back there, PlanSqueakLevels());
          * its way back to Central Circle a mirror at MainHubReturn, as the NiDL hub's (the owner: "The way back to the KatAM's hub should
          * be in the same position as the pink door"), in Central Circle's blue (MirrorTwin(), KatAMHubMirrorColor()), onto the grey door
-         * (the owner: "the entrance door to the area is a grey door") Central Circle gets on its floor at SqueakHubDoor (AddKatAMDoor():
+         * (the owner: "the entrance door to the area is a grey door") Central Circle gets on its platform at SqueakHubDoor() (AddKatAMDoor():
          * a door cell with KatAM's door object 0x97 on it in its grey stone frame, SqueakGreyDoorDesign, open from the start, its sparkle
          * until Kirby goes through, as KatAM's new hub doors), which lands Kirby on it; Central Circle's Dimension Mirror (the owner: "Add
          * the amazing mirror to the Squeak hub"), to where Central Circle's leads (SqueakFinale()). Its world doors
@@ -52,7 +52,11 @@ namespace KatAMRandomizer {
          * (`abilityRoom`, BuildSqueakAbilityRoom()), shown once the Secret Map is whole (SecretMapSlot; the owner: "The Squeak Squad
          * ability room should go in the Squeak Squad hub at the same position the ability room is"). Central Circle (`cc`: as it is
          * now, read) gets its door to the hub once the randomizer is done (squeakFinish). Returns an error, or null; */
-        static readonly (int x, int y) SqueakHubDoor = (11, 18);
+        /* SqueakHubDoor(); Where Central Circle's grey door is (the owner: "In the KatAM's hub, the SS door should be either in the position
+         * where the NiDL door is if there's no NiDL expansion or next to the NiDL door if there's a NiDL expansion"): on its platform's
+         * left end, the NiDL hub's pink mirror's cell (MainHubReturn), without NiDL's rooms; with them, right of that mirror, the grey
+         * frame (32 pixels wide) between it and the Master Sword's stand, under the Dimension Mirror; */
+        static (int x, int y) SqueakHubDoor(bool nidlRooms) => nidlRooms ? (MainHubReturn.x + 2, MainHubReturn.y) : MainHubReturn;
         // (the grey door's frame: anim 0x2C6's variant 16, KatAM's grey stone door frame, the one KatAMDesigns gives room 0x24E's door);
         const int SqueakGreyDoorDesign = 16;
         /* SqueakHubLook; The Squeak Squad hub's look (the owner: "Change the background of the Squeak Squad hub along with its palette for
@@ -124,7 +128,8 @@ namespace KatAMRandomizer {
             List<byte[]> specials = cc.Specials.Select(r => (byte[])r.Clone()).ToList();
             byte[] Ending() => new byte[] { 0, 0, 0, 0, 0, 0, 0xFF, 0xFF };
             byte Facing(int x, int roomWidth) => (byte)((x - 1) * 2 < roomWidth ? 1 : 2);
-            if (collision[SqueakHubDoor.y * width + SqueakHubDoor.x] != KatAMAir || collision[(SqueakHubDoor.y + 1) * width + SqueakHubDoor.x] != KatAMSolid)
+            (int x, int y) greyDoor = SqueakHubDoor(nidlRooms);
+            if (collision[greyDoor.y * width + greyDoor.x] != KatAMAir || collision[(greyDoor.y + 1) * width + greyDoor.x] == KatAMAir)
                 return "Central Circle has no floor for the Squeak Squad door.";
 
             /* The hub: Central Circle's cells, its doors air, and its two doors, as the NiDL hub's (the owner: "The way back to the KatAM's
@@ -134,7 +139,7 @@ namespace KatAMRandomizer {
             if (hubCollision[MainHubReturn.y * width + MainHubReturn.x] != KatAMAir || hubCollision[(MainHubReturn.y + 1) * width + MainHubReturn.x] == KatAMAir)
                 return "Central Circle has no floor for the Squeak Squad hub's way back.";
             Door wayInDoor = new Door(MainHubEntry.x, MainHubEntry.y, wayIn.room, wayIn.x, wayIn.y, 1);
-            Door backDoor = new Door(MainHubReturn.x, MainHubReturn.y, CentralCircle, SqueakHubDoor.x + 1, SqueakHubDoor.y + 1, Facing(SqueakHubDoor.x + 1, width));
+            Door backDoor = new Door(MainHubReturn.x, MainHubReturn.y, CentralCircle, greyDoor.x + 1, greyDoor.y + 1, Facing(greyDoor.x + 1, width));
             List<byte> hubSpecials = new List<byte>();
             List<byte[]> templates = new List<byte[]>();
             List<byte> types = new List<byte>(), nineROM = new List<byte>();

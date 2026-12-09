@@ -3795,7 +3795,7 @@
         }
 
         /* MirrorTwin(); Central Circle's Rainbow Route mirror (tiles 37-40, rows 24-29 of its tilemap: door 19, 14) mirrored onto its
-         * platform's left end (door 11, 14) of a Central Circle tilemap (map, columns wide), flipped and recolored (`color`: pink,
+         * platform's left end (door 11, 14) of a Central Circle tilemap (map, columns wide), flipped and recolored (`color`: Kirby's pink,
          * EntryMirrorColor(), Central Circle's to the NiDL hub; the hubs' ways back to Central Circle KatAMHubMirrorColor()): new
          * tiles (in the ones neither the map nor otherEntries use), each in the palette (firstPalette to 5) that shows it best, the new
          * colors in the ones no tile uses nor the palette cycles change (cycled); */
@@ -3869,11 +3869,24 @@
             return FromHsv(200, s * 0.85, Math.Min(1, v * 1.05));
         }
 
-        // EntryMirrorColor(); A color of Central Circle's golden mirror, for its NiDL one: gold, orange and brown to pink;
+        // KirbyPinks; Kirby's own pinks, light to dark (his palette's colors 2-8, the same in every version);
+        static readonly int[] KirbyPinks = { 0x7B5F, 0x6E9F, 0x625F, 0x51DE, 0x393B, 0x1C96, 0x084C };
+
+        /* EntryMirrorColor(); A color of Central Circle's golden mirror, for its NiDL one (the owner: "The NiDL initial door should be
+         * Kirby pink"): gold, orange and brown to Kirby's pink as bright (between the two of KirbyPinks round it); */
         static int EntryMirrorColor(int color) {
             (double h, double s, double v) = ToHsv(color);
             if (s <= 0.25 || h >= 72 && h <= 324) return color;
-            return FromHsv((288 + (h < 72 ? h : h - 360) * 0.6 + 360) % 360, s, v);
+            static double Luma(int c) { (double r, double g, double b) = Rgb(c); return (0.299 * r + 0.587 * g + 0.114 * b) / 31; }
+            double luma = Math.Clamp(Luma(color), Luma(KirbyPinks[^1]), Luma(KirbyPinks[0]));
+            int i = 1;
+            while (i < KirbyPinks.Length - 1 && luma < Luma(KirbyPinks[i])) i++;
+            int light = KirbyPinks[i - 1], dark = KirbyPinks[i];
+            double t = (Luma(light) - luma) / (Luma(light) - Luma(dark));
+            (double r1, double g1, double b1) = Rgb(light);
+            (double r2, double g2, double b2) = Rgb(dark);
+            int Mix(double from, double to) => Math.Clamp((int)Math.Round(from + (to - from) * t), 0, 31);
+            return Mix(r1, r2) | Mix(g1, g2) << 5 | Mix(b1, b2) << 10;
         }
 
         /* TileAnimations(); A room's animated foreground tiles (water, waterfalls, lights...) as KatAM's (ForegroundInfo +4, +8, +0xC):
