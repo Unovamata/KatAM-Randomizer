@@ -106,11 +106,15 @@ namespace KatAMMapTracker {
         public bool Follow { get; set; } = true;
 
         /* The Kirbys (SetKirbys()): his number (0 the player's, then the CPU Kirbys), his room on the map (and his spot in it, pixels,
-         * not drawn); the edge arrows: KirbyColors (the game's: pink, yellow, red, green), ArrowSize screen pixels long, EdgeMargin
+         * not drawn); the edge arrows: the area map's own (MapGraphics.EdgeArrows: up, right, down, left; the owner: "The map tracker
+         * should use KatAM arrow sprites instead, no need to reinvent the wheel with custom arrows"), their white his color
+         * (KirbyColors, the game's: pink, yellow, red, green), ArrowScale times their size (ArrowSize screen pixels long), EdgeMargin
          * inside the window; */
         public readonly record struct KirbyMarker(int Player, int Room, int X, int Y);
         static readonly Color[] KirbyColors = { Color.FromArgb(255, 136, 184), Color.FromArgb(255, 216, 40), Color.FromArgb(232, 48, 56), Color.FromArgb(56, 192, 72) };
-        const float ArrowSize = 16, EdgeMargin = 6;
+        const float ArrowScale = 2, ArrowSize = 8 * ArrowScale, EdgeMargin = 6;
+        // (the arrows in each Kirby's color, made once: GetBitmap() keeps a bitmap per sprite);
+        readonly Dictionary<(Sprite arrow, int player), Sprite> kirbyArrows = new Dictionary<(Sprite, int), Sprite>();
         List<KirbyMarker> kirbys = new List<KirbyMarker>();
         bool showKirbys = true;
 
@@ -230,6 +234,7 @@ namespace KatAMMapTracker {
             Dictionary<int, int> clusters = mapPlan?.Clusters;
             progress = mapProgress;
             graphics = map == null ? null : new MapGraphics(map);
+            kirbyArrows.Clear();
             lineColors = map == null ? new Dictionary<string, int>() : MapRoutes.AssignLineColors(map);
             roomEntities = map == null ? new Dictionary<int, List<MapEntity>>() : map.Rooms.ToDictionary(kvp => kvp.Key, kvp => MapEntities.EntitiesOf(map, kvp.Value));
             entitySprites.Clear();
@@ -588,10 +593,11 @@ namespace KatAMMapTracker {
          * area map's, KirbyIcons) in his room's square, the game's way: alone in the middle, with others in the room each in his own
          * corner (sAreaMapNormalRoomKirbyOffsets: the player's top left, then top right, bottom left, bottom right); or, when that's out
          * of the window (zoomed or panned away), an arrow on its edge pointing at his room. None for a Kirby in a room the map doesn't
-         * show (not discovered). `center` and `size` are the head's, `arrow` the arrow's tip and angle (null when the head is drawn); */
+         * show (not discovered). `center` and `size` are the head's, `arrow` the arrow's tip and the way it points (EdgeArrows' order:
+         * 0 up, 1 right, 2 down, 3 left; the edge his room is farthest past) (null when the head is drawn); */
         static readonly EntityIcon[] KirbyIcons = { EntityIcon.KirbyPink, EntityIcon.KirbyYellow, EntityIcon.KirbyRed, EntityIcon.KirbyGreen };
-        List<(int player, PointF center, float size, (PointF tip, float angle)? arrow, Rectangle area)> KirbyMarks() {
-            List<(int, PointF, float, (PointF, float)?, Rectangle)> marks = new List<(int, PointF, float, (PointF, float)?, Rectangle)>();
+        List<(int player, PointF center, float size, (PointF tip, int side)? arrow, Rectangle area)> KirbyMarks() {
+            List<(int, PointF, float, (PointF, int)?, Rectangle)> marks = new List<(int, PointF, float, (PointF, int)?, Rectangle)>();
             if (!showKirbys || map == null || layout == null || progress == null) return marks;
             Scene scene = ViewScene;
             List<KirbyMarker> shown = kirbys.Where(k => layout.ContainsKey(k.Room) && map.Rooms.ContainsKey(k.Room) && IsShown(scene, k.Room)).ToList();
@@ -613,15 +619,16 @@ namespace KatAMMapTracker {
                     marks.Add((kirby.Player, center, size, null, new Rectangle((int)center.X - reach, (int)center.Y - reach, 2 * reach, 2 * reach)));
                 } else {
                     PointF tip = new PointF(Math.Clamp(center.X, inside.Left, inside.Right), Math.Clamp(center.Y, inside.Top, inside.Bottom));
-                    float angle = (float)Math.Atan2(center.Y - Height / 2.0, center.X - Width / 2.0);
-                    int reach = (int)Math.Ceiling(ArrowSize) + 3;
-                    marks.Add((kirby.Player, center, size, (tip, angle), new Rectangle((int)tip.X - reach, (int)tip.Y - reach, 2 * reach, 2 * reach)));
+                    float pastX = Math.Abs(center.X - tip.X), pastY = Math.Abs(center.Y - tip.Y);
+                    int side = pastX >= pastY ? (center.X > tip.X ? 1 : 3) : (center.Y > tip.Y ? 2 : 0);
+                    int reach = (int)Math.Ceiling(2 * ArrowSize) + 3;
+                    marks.Add((kirby.Player, center, size, (tip, side), new Rectangle((int)tip.X - reach, (int)tip.Y - reach, 2 * reach, 2 * reach)));
                 }
             }
             return marks;
         }
 
-        // DrawKirbys(); The Kirbys (KirbyMarks()): their heads in their rooms, pixel art; their arrows on the edge, his color, outlined;
+        // DrawKirbys(); The Kirbys (KirbyMarks()): their heads in their rooms, pixel art; on the edge, the area map's arrows in his color;
         void DrawKirbys(Graphics g) {
             var marks = KirbyMarks();
             if (marks.Count == 0) return;
@@ -629,13 +636,8 @@ namespace KatAMMapTracker {
             g.SmoothingMode = SmoothingMode.None;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            // (pointing right from the tip at 0, 0, turned to its angle);
-            PointF[] shape = { new PointF(0, 0), new PointF(-ArrowSize * 0.55f, -ArrowSize * 0.45f), new PointF(-ArrowSize * 0.55f, -ArrowSize * 0.18f),
-                               new PointF(-ArrowSize, -ArrowSize * 0.18f), new PointF(-ArrowSize, ArrowSize * 0.18f), new PointF(-ArrowSize * 0.55f, ArrowSize * 0.18f),
-                               new PointF(-ArrowSize * 0.55f, ArrowSize * 0.45f) };
-            using Pen outline = new Pen(Color.FromArgb(24, 16, 32), 2) { LineJoin = LineJoin.Miter };
             foreach (var (player, center, size, arrow, _) in marks) {
-                if (arrow is not (PointF tip, float angle)) {
+                if (arrow is not (PointF tip, int side)) {
                     Sprite head = GetEntitySprite(KirbyIcons[player % KirbyIcons.Length]);
                     if (head != null) {
                         float scale = size / 16;
@@ -643,16 +645,27 @@ namespace KatAMMapTracker {
                         continue;
                     }
                     // (no head in this ROM: an arrow down onto the room instead);
-                    (tip, angle) = (center, (float)(Math.PI / 2));
+                    (tip, side) = (center, 2);
                 }
-                float cos = (float)Math.Cos(angle), sin = (float)Math.Sin(angle);
-                PointF[] points = shape.Select(p => new PointF((float)Math.Round(tip.X + p.X * cos - p.Y * sin), (float)Math.Round(tip.Y + p.X * sin + p.Y * cos))).ToArray();
-                using SolidBrush fill = new SolidBrush(KirbyColors[player % KirbyColors.Length]);
-                g.DrawPolygon(outline, points);
-                g.FillPolygon(fill, points);
+                if (graphics?.EdgeArrows?[side] is not Sprite shape) continue;
+                if (!kirbyArrows.TryGetValue((shape, player), out Sprite sprite))
+                    kirbyArrows[(shape, player)] = sprite = Tinted(shape, KirbyColors[player % KirbyColors.Length]);
+                // (its point on the tip: the middle of its far side);
+                float width = sprite.Width * ArrowScale, height = sprite.Height * ArrowScale;
+                RectangleF area = side switch {
+                    0 => new RectangleF(tip.X - width / 2, tip.Y, width, height),
+                    1 => new RectangleF(tip.X - width, tip.Y - height / 2, width, height),
+                    2 => new RectangleF(tip.X - width / 2, tip.Y - height, width, height),
+                    _ => new RectangleF(tip.X, tip.Y - height / 2, width, height),
+                };
+                g.DrawImage(GetBitmap(sprite), area);
             }
             g.Restore(state);
         }
+
+        // Tinted(); A sprite in a color: each pixel's color times it (the arrows' white becomes it, their dark outline stays dark);
+        static Sprite Tinted(Sprite sprite, Color color) => new Sprite(sprite.Width, sprite.Height, sprite.Pixels.Select(argb => argb == 0 ? 0
+            : (argb & unchecked((int)0xFF000000)) | ((argb >> 16 & 0xFF) * color.R / 255) << 16 | ((argb >> 8 & 0xFF) * color.G / 255) << 8 | (argb & 0xFF) * color.B / 255).ToArray());
 
         /* DrawScene(); Draws the regions, lines and rooms of a scene in map pixels, as pixel art; */
         void DrawScene(Graphics g, Scene scene, bool useAreaCache, int skipRoom = -1) {

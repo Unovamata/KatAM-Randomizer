@@ -76,6 +76,64 @@ namespace KatAMMapTracker {
                 pulseFrames.Add((Math.Max(1, Read16(address)), colors));
             }
 
+            EdgeArrows = ReadEdgeArrows(rom, map.Version);
+        }
+
+        /* EdgeArrows(); The area map's blinking arrows on the screen's edges (pause_area_map.c's AreaMapArrowInit(): gUnk_08363748's
+         * entries 0xA-0xD, anim 0x36E's variants 0-3 in English, 0x372's in Japanese, the same anims and pictures in every version and
+         * in expanded ROMs; its palette the one entry 0's variant 4 loads, as the game does): up, right, down, left, each one OAM piece
+         * (16x8 or 8x16), read through gSpriteTables (anims, attrs, oamData, palettes, tiles; its address per version below); */
+        public static readonly Dictionary<string, int> SpriteTables = new Dictionary<string, int> {
+            [RomVersion.Japan.GameCode] = 0x39DA88, [RomVersion.USA.GameCode] = 0x3B909C, [RomVersion.Europe.GameCode] = 0x3C3064,
+        };
+        public Sprite[] EdgeArrows { get; }
+
+        static Sprite[] ReadEdgeArrows(byte[] rom, RomVersion version) {
+            if (version == null || !SpriteTables.TryGetValue(version.GameCode, out int spriteTables)) return null;
+            int Int(int address) => BitConverter.ToInt32(rom, address);
+            int Short(int address) => rom[address] | rom[address + 1] << 8;
+            int Table(int i) => Int(spriteTables + i * 4) - 0x08000000;
+            int anim = version == RomVersion.Japan ? 0x372 : 0x36E;
+            // (a variant's commands: -2 its palette, -1 its tiles, then a frame);
+            (int palette, int tiles, int frame) Commands(int variant) {
+                int commands = Int(Int(Table(0) + anim * 4) - 0x08000000 + variant * 4) - 0x08000000, palette = -1, tiles = -1;
+                for (int i = 0; i < 40;) {
+                    int command = Int(commands + i * 4);
+                    if (command == -2) { palette = Int(commands + i * 4 + 4); i += 3; }
+                    else if (command == -1) { tiles = Int(commands + i * 4 + 4); i += 3; }
+                    else if (command >= 0) return (palette, tiles, Int(commands + i * 4 + 4));
+                    else i++;
+                }
+                return (palette, tiles, 0);
+            }
+            try {
+                (int basePalette, int baseTiles, _) = Commands(4);
+                Sprite[] arrows = new Sprite[4];
+                for (int variant = 0; variant < 4; variant++) {
+                    (int palette, int tiles, int frame) = Commands(variant);
+                    if (palette < 0) palette = basePalette;
+                    if (tiles < 0) tiles = baseTiles;
+                    // (the frame's attrs (its first OAM piece, ...), its one piece (3 halfwords: y | shape << 14, x | size << 14 | flips, tile));
+                    int first = (short)Short(Int(Table(1) + anim * 4) - 0x08000000 + frame * 12);
+                    int piece = Int(Table(2) + anim * 4) - 0x08000000 + first * 6;
+                    int a0 = Short(piece), a1 = Short(piece + 2), tile = Short(piece + 4), shape = a0 >> 14, size = a1 >> 14;
+                    int width = shape == 0 ? 8 << size : shape == 1 ? new[] { 16, 32, 32, 64 }[size] : new[] { 8, 8, 16, 32 }[size];
+                    int height = shape == 0 ? 8 << size : shape == 1 ? new[] { 8, 8, 16, 32 }[size] : new[] { 16, 32, 32, 64 }[size];
+                    int colors = Table(3) + palette * 32, tileData = Table(4);
+                    int[] pixels = new int[width * height];
+                    for (int y = 0; y < height; y++)
+                        for (int x = 0; x < width; x++) {
+                            int t = tiles + tile + y / 8 * (width / 8) + x / 8;
+                            int index = rom[tileData + t * 32 + y % 8 * 4 + x % 8 / 2] >> (x % 2 * 4) & 0xF;
+                            int dx = (a1 & 0x1000) != 0 ? width - 1 - x : x, dy = (a1 & 0x2000) != 0 ? height - 1 - y : y;
+                            if (index != 0) pixels[dy * width + dx] = RomMap.ToArgb(Short(colors + index * 2));
+                        }
+                    arrows[variant] = new Sprite(width, height, pixels);
+                }
+                return arrows;
+            } catch (Exception e) when (e is ArgumentOutOfRangeException or IndexOutOfRangeException) {
+                return null;
+            }
         }
 
         // Lines(); Line and arrow pieces in one of the line colors (0 is the in-game purple);
