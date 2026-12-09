@@ -1,7 +1,8 @@
 /* Arena; NiDL's mini-boss fights keep Kirby on their screen: the camera stops scrolling there and the screen's edges are walls.
  * KatAM's arenas are rooms a screen big, so its mini-bosses do neither, and NiDL's are open. KatAMExpansionRooms.cs puts one of
  * these before every mini-boss in a NiDL room (behavior NIDL_ARENA << 4, the fight's screen as its template's area, as the
- * mini-boss's): unseen and untouchable, once a Kirby is on that screen while a mini-boss (types 0x38-0x52, KatAM's or ported) is
+ * mini-boss's): unseen and untouchable, once a Kirby is on that screen (a Squeak Squad stage's mini-boss's: and sees its spot,
+ * ARENA_SIGHT) while a mini-boss (types 0x38-0x52, KatAM's or ported) is
  * alive in the room, it holds the camera there as KatAM's scroll locks do (scroll_lock.c, type 0x77: sub_0811C7D0 and sub_0811C8BC,
  * which eases the camera in) and keeps every Kirby in the room on it, until none is left; then it gives the camera back
  * (ScrollLockDestroy) and goes away. Its graphics are Broom Hatter's (never shown).
@@ -42,6 +43,15 @@ void sub_08055D9C(struct Kirby *);
 #define ROOM_TOP (8 << 8)
 #define ONE_SCREEN 2
 #define BOSS_LOCKS 3
+/* (a Squeak Squad mid-boss's in a stage's room, its template's unk14 ARENA_SIGHT (KatAMExpansionSqueakRooms.cs, SqueakObjects()):
+ * its fight starts once a Kirby on its screen sees its spot, nothing solid between them (KatAM's solid 0x0D, the fuses 0x22-0x27,
+ * unbroken blocks: SightBlocked()), looked at every SIGHT_STEP pixels from SIGHT_UP over each; its screen, the DS's camera's, takes
+ * in the caves, shafts and water under its floor too (3-2-4's channel, under a solid floor: the lock held Kirby swimming there,
+ * walled in, the mid-boss out of reach; the owner: "I'm away from the Minibosses area but the camera locked onto him and now I'm
+ * trapped"); */
+#define ARENA_SIGHT 1
+#define SIGHT_STEP 8
+#define SIGHT_UP 4
 
 struct Arena {
     struct NidlObject n;
@@ -101,6 +111,30 @@ static bool8 MinibossAlive(struct Object *arena) {
         }
     }
     return FALSE;
+}
+
+// SightBlocked(); A cell's collision that hides the fight (ARENA_SIGHT): solid, a fuse, a block not yet broken (0xF3, 0xF4 aren't);
+static bool8 SightBlocked(u8 tile) {
+    return tile == 0x0D || (tile >= 0x22 && tile <= 0x27) || (tile >= 0xF0 && tile <= 0xF5 && tile != 0xF3 && tile != 0xF4);
+}
+
+// SeesFight(); A Kirby sees its spot (its template's, where its mini-boss stands: ARENA_SIGHT), or it doesn't look;
+static bool8 SeesFight(struct Arena *a, struct Kirby *kirby) {
+    const struct ObjectTemplate *area = a->n.obj.objTemplate;
+    s32 x0 = kirby->base.x >> 8, y0 = (kirby->base.y >> 8) - SIGHT_UP, dx, dy, ax, ay, steps, i, x, y;
+
+    if (!(area->unk14 & ARENA_SIGHT)) return TRUE;
+    dx = area->x - x0;
+    dy = area->y - SIGHT_UP - y0;
+    ax = dx < 0 ? -dx : dx;
+    ay = dy < 0 ? -dy : dy;
+    steps = (ax > ay ? ax : ay) / SIGHT_STEP + 1;
+    for (i = 0; i <= steps; i++) {
+        x = x0 + dx * i / steps;
+        y = y0 + dy * i / steps;
+        if (x >= 0 && y >= 0 && SightBlocked(GetCollisionTile(kirby->base.unk56, x >> 4, y >> 4))) return FALSE;
+    }
+    return TRUE;
 }
 
 // LockCamera(); sub_0811C7D0 without its flag 0x10 (which snaps the camera there), then sub_0811C8BC, the first time;
@@ -248,7 +282,8 @@ static void ArenaMain(struct Object *obj) {
         struct LevelInfo *l = &gCurLevelInfo[obj->base.unk56];
 
         for (i = 0; i < 4; i++)
-            if (gKirbys[i].base.roomId == obj->base.roomId && Macro_08039430_2(&gKirbys[i].base, obj)) a->active = TRUE;
+            if (gKirbys[i].base.roomId == obj->base.roomId && Macro_08039430_2(&gKirbys[i].base, obj) && SeesFight(a, &gKirbys[i]))
+                a->active = TRUE;
         // (a Kirby dropping in over it, or its boss holding it: held from his first frame, the camera snapped to where NiDL's is as
         // he comes in);
         if (rise > 0 || a->held) {

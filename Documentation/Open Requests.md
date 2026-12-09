@@ -27,8 +27,6 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
 - The owner: "Some of the boss rooms have the camera locked in/zoomed in closer than they should, cutting away some details of the map."
   (Every Squeak boss's fight is held to KatAM's 240x160, the DS's arena being 256x192; widening the area lets the camera scroll, but
   the bosses place their moves from the camera, Dark Nebula's from its middle: which rooms cut what, wanted.)
-- The owner: "Room 0x45F Minibosses cameras are STILL locking incorrectly. Check all minibosses and correct this. Even, I'm away from
-  the Minibosses area but the camera locked onto him and now I'm trapped and need to go out and battle it. That's an absolute mess."
 
 ## 3. Squeak Squad: rooms and objects
 - The owner: "The squeaker with the chest in 0x4EF runs its animation and then just disappears for whatever reason." (Changed: a

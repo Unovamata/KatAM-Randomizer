@@ -2142,6 +2142,10 @@ namespace KatAMRandomizer {
                     Number = (byte)templates.Count, Type = NightmareID, Behavior = ArenaBehavior,
                     Subtype2 = (byte)(floorRow < 0 && width * 16 <= SqueakScreenRoom.width && height * 16 <= SqueakScreenRoom.height ? 2 : 0)
                 };
+                /* (a stage's mid-boss's (no lair's, no boss's, not a screen's room): its fight starts once a Kirby on its screen sees its
+                 * spot, enemies/arena.c's ARENA_SIGHT in its template's unk14; its screen takes in the caves and water under the fight
+                 * too, 3-2-4's channel under its solid floor, where the lock held Kirby away from it, walled in); */
+                if (floorRow < 0 && shard == 0 && arena.Subtype2 == 0) WriteShort(arena.Bytes, 0x14, ArenaSight);
                 Add(arena.Bytes);
                 Add(template.Bytes);
             }
@@ -2444,6 +2448,7 @@ namespace KatAMRandomizer {
          * wide at most, else round its spot; its bottom 32 pixels under the floor it stands on (the HUD over half of that). Squeak
          * Squad's arenas are rooms a screen big (SqueakScreenRoom: 288 by 240 pixels, the DS's 256 by 192 and a margin); */
         static readonly (int width, int height) SqueakScreenRoom = (288, 240);
+        const int ArenaSight = 1;   // enemies/arena.c's ARENA_SIGHT (the arena's template's unk14);
         // (`from`: the row to look for the floor from, under the spot if none: a Squeak Lair's, the row Kirby lands on);
         /* (a Squeak Lair's, `from` its landing's floor: the whole room, the camera scrolling over it all as the DS's, its hideouts (18 by
          * 15 cells, 18 by 32) a screen and more on the GBA; one screen's cut its top off, the owner: "Some Squeak Lair rooms get cutoff
@@ -2465,9 +2470,13 @@ namespace KatAMRandomizer {
             /* (where the DS holds its camera for the fight, a camera area (gimmick 0x14) whose bounds hold the spot: the GBA's screen
              * inside them, across their middle, and up or down as above but inside them; round the spot, it showed 6-1-2's wall
              * past Gao Gao's screen and cut its left off (room 0x524: the owner, "camera locks incorrectly to Gao Gao fight. Ensure
-             * camera locking is properly set up for all bosses in game"); */
+             * camera locking is properly set up for all bosses in game"). Their y is the DS's, up from the room's bottom (as
+             * SqueakGimmickEntries()'): here from its top. Read from the top, they missed the fights they hold and held others' (2-3-5's
+             * screen sunk into the ground under its floor; 2-6-2's, x 448 to 704 up to its pillar, missed: a screen round the spot took
+             * in the shaft behind the pillar, the camera locked there, the owner: "I'm away from the Minibosses area but the camera
+             * locked onto him and now I'm trapped"); */
             foreach (SqueakGimmick g in map.Gimmicks().Where(g => g.Type == SqueakCameraArea && g.Parameters?.Length >= 8)) {
-                int x0 = g.Word(0), y0 = g.Word(1), x1 = g.Word(2), y1 = g.Word(3);
+                int x0 = g.Word(0), y0 = height - g.Word(3), x1 = g.Word(2), y1 = height - g.Word(1);
                 if (x < x0 || x > x1 || y < y0 || y > y1 || x1 - x0 < 16 || y1 - y0 < 16) continue;
                 left = Math.Clamp(x0 + (x1 - x0 - arenaWidth) / 2, Edge, Math.Max(Edge, width - Edge - arenaWidth));
                 top = Math.Clamp(Math.Clamp(top, y0, Math.Max(y0, y1 - arenaHeight)), Edge, Math.Max(Edge, height - Edge - arenaHeight));
