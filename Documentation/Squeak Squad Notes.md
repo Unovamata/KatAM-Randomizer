@@ -1069,7 +1069,10 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     0x00 bricks, 0x08, 0x10, 0x18, 0x20 the clouds, 0x28, 0x38 ropes). `SqueakCellWord()` reads it so (an empty main cell takes
     the blocks grid's, with its water). So a door with a star block in the blocks grid over it is behind the block, as on the DS
     (1-6-3's at 79, 5, behind a 10 by 4 wall of them; 3-3-3's, 7-6-8's, 8-2-3's): in KatAM, broken with the Sword, the door shows
-    and leads where the DS's does (0x423 to 0x424, 0x48B to 0x48D, 0x5A9 to 0x5A2: 0x5A7 to 0x5A0 since 5-7 was left out). What a broken block leaves is the main grid's
+    and leads where the DS's does (0x423 to 0x424, 0x48B to 0x48D, 0x5A9 to 0x5A2: 0x5A7 to 0x5A0 since 5-7 was left out). The door's own
+    cell and the one over it are left open, a pocket in the wall (`SqueakDoorPockets()`): KatAM lands Kirby on a door's cell, and
+    coming back through 0x423's he was inside a block and went through the floor (the owner: "You can remove the blocks blocking the
+    door"); the rooms with one, 0x423, 0x42F, 0x46E (two), 0x484, 0x485, 0x487, 0x50D, 0x53C, 0x5A0 and 0x5C2. What a broken block leaves is the main grid's
     cell (a star block over the main grid's solid leaves solid, 1-3-11's floor ones). The first rule tried (the main grid first)
     walled the doors behind star blocks into the open: the door sweep showed it.
   - **Dirt Animal Kirby digs** (the stage's `+0x9C`, `0x02216528`): the blocks grid's solid cells (low half `0x4000`) of families 1-3 (bits 27-29: 0x08, 0x10, 0x18); dug, the cell is cleared to the main grid's. Drawn dug (`0x02214AC0`, the stage's map's front block grid, its `+0x2C`): dirt is front blocks 0x20-0x2F; a dug cell becomes block 0-15, its bits the sides with dirt still beside it (1 up, 2 down, 4 left, 8 right), a dug neighbour losing its bit for it; each quarter of a block's look hangs on two of those sides only (top left on up and left, and so on: all 16 looks of every dig room's cells checked, none odd). Checked in the DS emulator (1-3-5's cells dug by RAM writes): a hole with rounded dirt edges where dirt is left. What digs (`0x0208B7F0`, `0x0208AB1C`, `0x0208ADE0`, `0x0208B114`, the only callers of `+0x9C` in Animal's code): B with dirt at (16, 8) from his feet digs it and (16, 24) (a tunnel 2 cells tall), Down and B or B crouching over dirt at (0, -4), Up with dirt at (0, 17) looks up and B digs it; the down and up digs also clear (±16, 8). In KatAM (`SqueakDigCells()`) they stay KatAM's solid (0x0D); `SqueakTunnels()` lists each room's dig cells and the cells beside them with their 16 looks (`gSqueakDigRooms`, the looks shared between cells: 44 KB in all), and Animal's digs clear a cell and redraw it and those beside it (`abilities/squeak_moves.c`'s `DigCell()`). Rooms with dirt: 0x40E (130 cells), 0x448 (563), 0x449 (652), 0x500 (33), 0x50A (32), 0x524 (16), 0x525 (439), 0x585 (72), 0x5CE (670). Items in dig cells (`SqueakItemCells()`) are KatAM's floating items, so they stay in the dirt till it's dug, as the DS's (they fell out of the room through it).
@@ -1083,9 +1086,14 @@ points); its zones across: 1 left of 208, 2 to 336 (the lava), 0 right of it. `a
     that's gimmick 0x10 (`0x02223900`) clears its group (3-4-8's switch by the tower names index 5, the group in the beam over
     it); the switch rises again once its targets are done, and pressed again toggles them back. Groups with none of these (the
     2-cell ones in the stages' last rooms, 2-4-1's floor over its hidden way) are a Bomb's blast's. In KatAM: chains (the bomb
-    block and a stake 0xF1, the blocks 0xF2, the air cells 0xF3), each broken cell drawn empty (the DS clears both grids and
-    shows the third layer there: 1-1-4's grass, 3-4-7's tower bricks, room 0x495, which looked solid with no collision; the
-    owner chose "Draw them empty"), and the switches chest.c's SqueakCreateSwitch (KatAMExpansionSqueakRooms.cs): pressed by a
+    block and a stake 0xF1, the blocks 0xF2, the air cells 0xF3), each broken cell drawn as the DS draws it: the DS clears both
+    grids and shows the third layer there (1-1-4's grass, 1-6-7's tower bricks, 2-4-2's passages, 3-4-7's tower column), drawn
+    over the nearest open cell's look where the third layer is empty (`SqueakBrokenLooks()`), and a link (0xF3, air in both
+    grids: 2-1-4's under its floor have the walls' blocks in the third layer) keeping its own look. (Drawn empty first, the
+    owner's choice for 3-4-7's column, room 0x495, which looked solid with no collision; then the owner: "background tiles are
+    behind bomb block chains always", and "Room 0x427 bomb blocks make background tiles disappear, I told you this shouldn't
+    happen ever. Check all rooms with Bomb Blocks": all 77 rooms with chains checked, each chain's area drawn before and after.)
+    The switches are chest.c's SqueakCreateSwitch (KatAMExpansionSqueakRooms.cs): pressed by a
     Kirby touching it or by an attack on it, a thrown one too (the owner: "If I throw a knife at them, they do not activate which
     this doesn't happen in KatAM"; squeak/props.c's SqueakCreateButton(): the item holders' kind 1 | 0x80, harmless, unk68 0,
     and the holders' flags, not the hammer peg's 0x18B00, with which KatAM's collision pass never paired an attack with it; not
