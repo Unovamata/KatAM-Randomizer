@@ -94,7 +94,8 @@ namespace KatAMRandomizer {
         /* SqueakMap; A room's map: its 13 sections (offsets at +0x0C): 0 its width and height in 16-pixel blocks, 1 and 2 the block
          * tables (u16 count, then 4 tilemap entries a block), 3 the front layer's grid (table 1, the front tileset), 4 the main
          * terrain's (table 2, the main tileset), 5 the third layer's (table 2: the look a cell takes once cleared, never drawn
-         * before: SqueakRoomTile()), 6-8 their collision (u32 a cell),
+         * before: SqueakRoomTile()), 6-8 their collision (u32 a cell; 8 the third layer's: what a cell takes once cleared,
+         * SqueakClearedSolid()),
          * 9 zones and points, 10 gimmicks, 11 doors, 12 tile animations; */
         internal sealed class SqueakMap {
             public readonly byte[] Data;
@@ -608,32 +609,73 @@ namespace KatAMRandomizer {
          * SqueakBackdropReach cells, an even number of cells off first (the walls' patterns two cells wide), the room's backdrop
          * there; none, empty (drawn empty, the far view showed through the room's walls: the owner, "With bomb blocks, some rooms
          * get their background destroyed"). (3-4-7's tower column, room 0x495, is the third layer's too: the owner once chose
-         * "Draw them empty" for it, as it looked solid with no collision, before asking for the background always); */
-        static Func<(int x, int y), int, int[]> SqueakBrokenLooks(SqueakMap map, SqueakTileset front, SqueakTileset main, IReadOnlySet<(int x, int y)> broken) {
+         * "Draw them empty" for it, as it looked solid with no collision, before asking for the background always). Then a cell
+         * whose open cell's look hangs in the open once all are broken (`chains` given: it under half empty, its 8 neighbours as
+         * they show then over half on the whole, SqueakMostlyEmpty) stays empty, the far view as round it, a few rounds till none
+         * changes: taken blindly, the nearest open cell (two cells off first) hung squares of wall in the open, 5-3-x's broken
+         * bridge, room 0x4F9 (the owner: "I found more bomb block tile corruptions, fix this for real"); 33 such cells in 17
+         * rooms by the e2e harness's CONTRAST, 22 left in 11, all the third layer's own drawing (the DS's) or a link's look. (Its
+         * holes, a cell over half empty in a drawn wall, 34, 32 after, stay: the nearest open cell drawn there was another wall's,
+         * dirt in 4-6-x's ice cliffs, room 0x4EE); */
+        const double SqueakMostlyEmpty = 0.5;
+        const int SqueakMendRounds = 4;
+        static Func<(int x, int y), int, int[]> SqueakBrokenLooks(SqueakMap map, SqueakTileset front, SqueakTileset main, IReadOnlySet<(int x, int y)> broken,
+                                                                  IReadOnlySet<(int x, int y)> chains = null) {
             int[] blank = Enumerable.Repeat(-1, 64).ToArray();
-            Dictionary<(int x, int y), (int x, int y)?> donors = new Dictionary<(int, int), (int, int)?>();
-            (int x, int y)? Donor((int x, int y) b) {
-                if (donors.TryGetValue(b, out var known)) return known;
-                bool OpenCell(int cx, int cy) => cx >= 0 && cy >= 0 && cx < map.Width && cy < map.Height && !broken.Contains((cx, cy))
-                                                 && SqueakCollision(SqueakCellWord(map, cx, cy)) is KatAMAir or KatAMWater;
-                (int x, int y)? found = null;
-                for (int pass = 0; pass < 2 && found == null; pass++)
-                    for (int r = 1; r <= SqueakBackdropReach && found == null; r++)
-                        for (int dy = -r; dy <= r && found == null; dy++)
-                            for (int dx = -r; dx <= r && found == null; dx++)
+            bool InRoom(int cx, int cy) => cx >= 0 && cy >= 0 && cx < map.Width && cy < map.Height;
+            bool OpenCell(int cx, int cy) => InRoom(cx, cy) && !broken.Contains((cx, cy)) && SqueakCollision(SqueakCellWord(map, cx, cy)) is KatAMAir or KatAMWater;
+            // (the nearest open cell within reach, an even number of cells off first);
+            (int x, int y)? Nearest((int x, int y) b) {
+                for (int pass = 0; pass < 2; pass++)
+                    for (int r = 1; r <= SqueakBackdropReach; r++)
+                        for (int dy = -r; dy <= r; dy++)
+                            for (int dx = -r; dx <= r; dx++)
                                 if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && (pass == 1 || (dx & 1) == 0 && (dy & 1) == 0) && OpenCell(b.x + dx, b.y + dy))
-                                    found = (b.x + dx, b.y + dy);
-                return donors[b] = found;
+                                    return (b.x + dx, b.y + dy);
+                return null;
             }
-            return (b, q) => {
-                // (a link of the chain, air in both grids (SqueakRoomCollision()'s 0xF3): nothing there breaks, its look stays (2-1-4's links
-                // under its floor, room 0x432, have the walls' blocks in the third layer; drawn from a neighbour, 2-4-2's passages, 0x451,
-                // came out messy: the owner, "Room 0x451 messy tiles with the bomb object"));
-                if (map.Front(b.x, b.y).Air && map.Main(b.x, b.y).Air) return SqueakRoomTile(map, front, main, b.x * 2 + (q & 1), b.y * 2 + q / 2);
+            Dictionary<(int x, int y), (int x, int y)?> donors = new Dictionary<(int, int), (int, int)?>();
+            (int x, int y)? Donor((int x, int y) b) => donors.TryGetValue(b, out var known) ? known : donors[b] = Nearest(b);
+            // (a link of the chain, air in both grids (SqueakRoomCollision()'s 0xF3): nothing there breaks, its look stays (2-1-4's links
+            // under its floor, room 0x432, have the walls' blocks in the third layer; drawn from a neighbour, 2-4-2's passages, 0x451,
+            // came out messy: the owner, "Room 0x451 messy tiles with the bomb object"));
+            // (one the DS's third layer makes solid takes its look: SqueakClearedSolid(), 0x4DD's wall moved over);
+            bool Kept((int x, int y) b) => map.Front(b.x, b.y).Air && map.Main(b.x, b.y).Air && SqueakClearedSolid(map, b.x, b.y) == null;
+            int[] Third((int x, int y) b, int q) => SqueakRoomTile(map, front, main, b.x * 2 + (q & 1), b.y * 2 + q / 2, true, null, true);
+            int[] Look((int x, int y) b, int q) {
+                if (Kept(b)) return SqueakRoomTile(map, front, main, b.x * 2 + (q & 1), b.y * 2 + q / 2);
                 int[] under = Donor(b) is (int x, int y) d ? SqueakRoomTile(map, front, main, d.x * 2 + (q & 1), d.y * 2 + q / 2, true) : blank;
-                int[] third = SqueakRoomTile(map, front, main, b.x * 2 + (q & 1), b.y * 2 + q / 2, true, null, true);
-                return third.Select((c, i) => c >= 0 ? c : under[i]).ToArray();
-            };
+                return Third(b, q).Select((c, i) => c >= 0 ? c : under[i]).ToArray();
+            }
+            if (chains == null) return Look;
+            // (a look's share of empty pixels; the cells round that aren't the chains', as drawn);
+            double Share(Func<int, int[]> quarter) => Enumerable.Range(0, 4).Sum(q => quarter(q).Count(c => c < 0)) / 256.0;
+            Dictionary<(int x, int y), double> shares = new Dictionary<(int, int), double>();
+            double Drawn(int cx, int cy) => shares.TryGetValue((cx, cy), out double s) ? s
+                : shares[(cx, cy)] = Share(q => SqueakRoomTile(map, front, main, cx * 2 + (q & 1), cy * 2 + q / 2));
+            List<(int x, int y)> mended = chains.Where(b => !Kept(b) && Share(q => Third(b, q)) > 0).OrderBy(b => b.y).ThenBy(b => b.x).ToList();
+            for (int round = 0; round < SqueakMendRounds; round++) {
+                Dictionary<(int x, int y), double> now = chains.ToDictionary(b => b, b => Share(q => Look(b, q)));
+                bool changed = false;
+                foreach ((int x, int y) b in mended) {
+                    double sum = 0;
+                    int cells = 0;
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                            if ((dx != 0 || dy != 0) && InRoom(b.x + dx, b.y + dy)) {
+                                sum += now.TryGetValue((b.x + dx, b.y + dy), out double s) ? s : Drawn(b.x + dx, b.y + dy);
+                                cells++;
+                            }
+                    if (cells == 0) continue;
+                    double around = sum / cells;
+                    if (around - now[b] > SqueakMostlyEmpty && Donor(b) != null) {
+                        donors[b] = null;
+                        changed = true;
+                    }
+                }
+                if (!changed) break;
+            }
+            return Look;
         }
 
         /* ConvertSqueakForeground(); A room's three layers as KatAM's one foreground: each 8-pixel tile drawn whole (SqueakRoomTile()),
@@ -719,7 +761,7 @@ namespace KatAMRandomizer {
             foreach ((int timing, int slot) c in cellSlot) if (c.timing >= 0) slotCount[slotIndex[c]]++;
             bare ??= new List<(int, int)>();
             HashSet<(int x, int y)> broken = (bare ?? new List<(int, int)>()).Concat(emptied ?? new HashSet<(int, int)>()).ToHashSet();
-            Func<(int x, int y), int, int[]> BrokenLook = SqueakBrokenLooks(map, front, main, broken);
+            Func<(int x, int y), int, int[]> BrokenLook = SqueakBrokenLooks(map, front, main, broken, emptied);
             // (then each tunnel cell's 16 looks, SqueakTunnels(): its front block each of the DS's tunnel pieces 0-15 in turn (the clouds'
             // 0x40-0x4F), and its look mended (a cloud cell's block 0x60; else as it is));
             tunnels ??= new List<(int, int, int, int)>();
@@ -1303,8 +1345,9 @@ namespace KatAMRandomizer {
          * them (the grid's solid cell flagged so, top byte 0x38: 1-1-4's, under its wall of grey blocks) or a stake beside them (the
          * grid's 0x39 solids, all 13 of them beside one: 2-6-2's walls its door in): KatAM's bomb block 0xF1 there (a stake's too),
          * the blocks it sets off 0xF2 (the cells whose main terrain isn't air: the DS draws them on the main layer, its 0x262 in 1-1-4)
-         * and KatAM's invisible links 0xF3 (its air cells: the chain goes on through them, as NiDL's); all leave air, water in water, as
-         * the DS clears both grids (the third layer's grass stays). Flagged cells with neither stay as they are (a Bomb's blast's
+         * and KatAM's invisible links 0xF3 (its air cells: the chain goes on through them, as NiDL's); each leaves what the DS's third
+         * layer's collision has there (SqueakClearedSolid()), else air, water in water, as the DS clears both grids (the third layer's
+         * grass stays). Flagged cells with neither stay as they are (a Bomb's blast's
          * secrets: 2-4-1's floor over its hidden way). `fireSources`: the cells of its enemies and items that give Fire (SqueakFireSources()),
          * for its cells only Fire burns (SqueakFireOnly()); */
         static SqueakCells SqueakRoomCollision(SqueakMap map, IReadOnlyCollection<(int x, int y)> fireSources) {
@@ -1372,7 +1415,7 @@ namespace KatAMRandomizer {
                         value = collision[y * width + x] = !front.Air ? (byte)0xF1 : !terrain.Air ? (byte)0xF2 : (byte)0xF3;
                         blocks.Add((x, y));
                         blockValues.Add(value);
-                        leaves.Add(terrain.Air && terrain.Water ? KatAMWater : KatAMAir);
+                        leaves.Add(SqueakClearedSolid(map, x, y) ?? (terrain.Air && terrain.Water ? KatAMWater : KatAMAir));
                         continue;
                     }
                     /* (what Fire burns or melts on the DS, KatAM's star blocks: a solid cell its blocks grid flags 0x800 under top byte 0x38,
@@ -1426,7 +1469,7 @@ namespace KatAMRandomizer {
                         collision[y * width + x] = kept;
                         blocks.Add((x, y));
                         blockValues.Add(kept);
-                        leaves.Add(burntLeaves);
+                        leaves.Add(SqueakClearedSolid(map, x, y) ?? burntLeaves);
                         burnt.Add((x, y));
                         continue;
                     }
@@ -1455,7 +1498,9 @@ namespace KatAMRandomizer {
                         blocks.Add((x, y));
                         blockValues.Add(held);
                         byte under = melts && !hidden ? SqueakCollision(mainWord) : hidden && SqueakCrumbleInWater(map, x, y) ? KatAMWater : burns ? burntLeaves : KatAMAir;
-                        leaves.Add(SqueakLeftOpen(under));
+                        // (a burnt one where the DS's third layer stays solid, its look drawn there: 4-2-3's charred logs on its towers' tops,
+                        // room 0x4B9, a bridge on the DS; they were air, Kirby fell through them: the owner, "another bug with the burnable blocks");
+                        leaves.Add(burns && !hidden && SqueakClearedSolid(map, x, y) is byte stays ? stays : SqueakLeftOpen(under));
                         if (burns || hidden) burnt.Add((x, y));
                         continue;
                     }
@@ -1523,6 +1568,18 @@ namespace KatAMRandomizer {
         static SqueakWord SqueakCellWord(SqueakMap map, int x, int y) {
             SqueakWord main = map.Main(x, y), front = map.Front(x, y);
             return !front.Air || main.Empty ? front : main;
+        }
+
+        /* SqueakClearedSolid(); What a cell a bomb chain clears or fire burns leaves where the DS keeps it solid: its section 8, the
+         * collision the DS swaps in once it clears a cell, with the third layer's look (grid 5) drawn there; KatAM's for it (a block's
+         * solid), null where that's air (the caller's own then). Checked in the DS emulator: 3-1-3's bomb (room 0x46E) opens a
+         * passage one cell high through its wall of three flagged rows, the rows over and under it solid in section 8 and drawn as
+         * rock; air, as KatAM had them, Kirby walked inside the rock (the owner: "Room 0x46E clip through blocks, this cannot happen at
+         * all. Check all rooms that have this issue": 46 rooms' chains and burnt cells, each with its look in grid 5; 4-5-2's, 0x4DD,
+         * moves a wall over, its cells' links solid once it's set off). Its ice, bricks and walk-once blocks keep their own rules; */
+        static byte? SqueakClearedSolid(SqueakMap map, int x, int y) {
+            SqueakWord after = new SqueakWord(map.Collision(8, x, y));
+            return after.Air ? null : SqueakHeldSolid(SqueakCollision(after));
         }
 
         /* SqueakDigCells(); The cells Animal Kirby digs through (the DS's 0x02216528, its stage's +0x9C: a blocks grid's cell, section 6, of
@@ -3778,8 +3835,11 @@ namespace KatAMRandomizer {
                             if (!types.Contains(HammerPegType)) types.Add(HammerPegType);
                             squeakSwitches++;
                         } else if (g.Type == SqueakBoulderGimmick) {
-                            // (a rolling boulder: its index for the message that starts a waiting one, its first word);
+                            /* (a rolling boulder: its index for the message that starts a waiting one, its first word; made as the room
+                             * loads, wherever the camera is (unk5 1, KatAM's CreateLevelObjects()), so it rolls from the start: the owner,
+                             * "Boulders should be moving always, not only when Kirby passes a certain part of the map"); */
                             byte[] boulder = ObjectTemplate(g.X, g.Y, templates.Count, HammerPegType);
+                            boulder[5] = 1;
                             boulder[0x11] = SqueakBoulderObject;
                             boulder[0x12] = (byte)Math.Min(gi, 0xFF);
                             WriteShort(boulder, 0x14, g.Word(0));

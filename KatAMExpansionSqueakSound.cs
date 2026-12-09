@@ -131,7 +131,10 @@ namespace KatAMRandomizer {
 
             public SqueakSoundCompiler(Sdat sdat, byte[] rom, Func<int, int, int> allocate) {
                 (this.sdat, this.rom, this.allocate) = (sdat, rom, allocate);
+                /* (the silent sample: every field written, the free space it takes is 0xFF: its type and flags read 0xFFFF, a loop
+                 * from 0xFFFFFFFF, and the mixer looped over the byte before it; now no loop, one sample of 0); */
                 silentSample = allocate(16 + 2, 4);
+                for (int i = 0; i < 16 + 2; i++) rom[silentSample + i] = 0;
                 WriteInt(rom, silentSample + 4, 13379 * 1024);
                 WriteInt(rom, silentSample + 12, 1);
             }

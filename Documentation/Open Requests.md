@@ -14,9 +14,21 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   dropped 5 frames each, in one burst, 8 before. 0x48B itself not measured.)
 - The owner: "Squeak lairs are very prone to lag and garbage tiles." (Garbage tiles not reproduced: six lairs' fights, every
   sprite's VRAM its own, the heap at most 338 of 512. Room 0x49C's garbled sprites were the gimmicks' VRAM, fixed.)
-- The owner: "Room 0x466 heavy lag."
+- The owner: "Room 0x466 heavy lag." (Kirby at its first door for 40 seconds, paused and unpaused: no frame dropped. Where in the
+  room, and with what?)
 - The owner: "There's sometimes sound corruption and heavy lag. The room 0x451 started playing corrupted sounds and lag like crazy until
-  the framerate fixed itself. I had the screen paused and it started doing that."
+  the framerate fixed itself. I had the screen paused and it started doing that." And again: "The sound corruption in this room
+  is really apparent, even the crashes. I think these crashes are because of the boulders, are you tracking its instances and
+  objects so these don't corrupt the game?" And: "Another sound corruption at 0x4E3. Stay in every room a while, speed up the game
+  if necessary, pause, and check if they get corrupted." (Not reproduced. Checked in the GBA emulator, USA, randomized build:
+  Kirby at the first door of every Squeak Squad room with a door (475 rooms) for 40 seconds, then paused, then unpaused: the
+  sound driver's code and state stayed whole everywhere, at most 48 of KatAM's 128 tasks were in use, both heaps kept over
+  6 KB free, and every room but six dropped at most 3 frames in 600 (0x451, 0x466 and 0x4E3 none); 0x445, 0x454, 0x463,
+  0x4C1, 0x4C2 and 0x58F drop 9 to 16 steadily, as in the sweep before. Kirby running and attacking round 0x451 and 0x4E3
+  for 2 minutes each, the sound recorded: no clicks or bursts, nothing changed across a pause. Changed meanwhile: the silent sample every converted song's drum kit uses
+  was left as 0xFF free space and read as a sample looping outside itself (a possible cause); the boulders each stay one object,
+  their quakes and sounds only in view; Spinni's shurikens no longer pile up at room 0x515's edge (half speed after a while).
+  Does it still happen, and what was on screen when it did?)
 
 ## 2. Squeak Squad: bosses
 - The owner: "Is the beam supposed to be this thin?" (Daroach's beam: drawn as dancho01.mca's beam composite, about 10 pixels high,
@@ -65,9 +77,11 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   anything." (The tiles left behind are fixed: the logs' tops in the open cells over them now burn with them. Still open: the
   smoke (is it the grey charred log the first bridge turns into? The DS's third layer draws it there, and its main grid keeps the
   bridge solid), the lag, and the flame block at 95, 9, which touches no log, as on the DS.)
-- The owner: "Room 0x450 boulders not moving." (Not found from the code and data: the quake triggers, their messages to the
-  boulders, the slopes under them and the boulders' code are as when they were checked rolling in the emulator. Which way was Kirby
-  going through the room?)
+- The owner: "Room 0x451 [...] there's tiles missing from bomb tiles." and "I found more bomb block tile corruptions, fix this for
+  real." (Fixed: a broken chain cell drawn with the nearest open cell's look hung squares of wall in open passages, rooms 0x4F9,
+  0x5B6, 0x50D, 0x570, 0x5B5 and more; every chain cell of every room drawn against the cells round it, 33 such cells in 17 rooms
+  before, 22 in 11 after, each of those the DS's own third layer or a link's look. 0x451's chains, broken in the emulator, came
+  out clean, though: which tiles were missing there, and where in the room?)
 - The owner: "When killing a Ninja enemy the screen vibrates double than it should." (Not found from the code: Bio Spark's defeat
   goes through KatAM's own enemy defeat, which shakes once, as for every other enemy. Which attack beat it, and in which room?)
 
@@ -100,3 +114,7 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   the golden one; the map tracker reads them as a two-way pair too. Which build, and which way didn't work: no mirror where Kirby
   came out, or one leading elsewhere? Central Circle's own golden mirror is one-way in a randomized ROM with mirrors shuffled, the
   base randomizer's start.)
+- The owner: "SS Hub Doors are untraversable from KatAM hubs." (Not reproduced. Each world's Squeak Squad door in a KatAM hub is hidden
+  until that world's big switch is pressed in its switch room, as the rulebook's hub doors and NiDL's are. Checked in the
+  GBA emulator, the randomized, the expansion-only and a Squeak Squad-only build: with each switch pressed, all 8 KatAM hubs' doors,
+  the switch rooms' doors and Central Circle's door go through, both ways. Was the world's switch pressed, and which hub's door?)

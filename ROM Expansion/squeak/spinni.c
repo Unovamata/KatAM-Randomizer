@@ -1101,7 +1101,7 @@ static bool32 Thrown(struct SqueakObject *s) {
     case THROWN_FLY:
     case THROWN_SLASHING:
         SqueakMove(s);
-        if (s->state == THROWN_SLASHING ? s->animEnded : !InView(s, TRUE)) s->obj.base.flags |= 0x1000;
+        if (s->state == THROWN_SLASHING ? s->animEnded : !InView(s, TRUE) || SqueakHeldAtEdge(s)) s->obj.base.flags |= 0x1000;
         break;
     case THROWN_TOSSED:
     case THROWN_SITTING:

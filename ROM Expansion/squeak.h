@@ -683,6 +683,7 @@ bool32 SqueakCloudBreak(u8 p, s32 cx, s32 cy);
 void SqueakCloudMend(u8 p, s32 cx, s32 cy);
 struct SqueakObject *SqueakSpawn(struct SqueakObject *, u8 enemy, u8 variant, s32 dx, s32 dy);
 bool32 SqueakInLevel(struct SqueakObject *);
+bool32 SqueakHeldAtEdge(struct SqueakObject *);
 void SqueakSetBoxes(struct SqueakObject *, const struct SqueakBoxes *, s16 harm, u8 *index);
 void SqueakUntouchable(struct SqueakObject *, bool32 untouchable);
 bool32 SqueakKirbyFree(struct Kirby *);

@@ -1345,6 +1345,20 @@ bool32 SqueakInLevel(struct SqueakObject *s) {
            && s->obj.base.y >= level->levelMinPosition.y && s->obj.base.y <= level->levelMaxPosition.y;
 }
 
+/* SqueakHeldAtEdge(); Through the terrain, the stage's edge holds it (SqueakHoldInStage()) as it heads out: a thing gone once out of
+ * the camera's view (with its margins) or out of the stage never is where the room's edge is in that view (a room no wider than the
+ * screen: KatAM's camera stops at its edges), so it goes there too (Spinni's shurikens piled up at room 0x515's right edge, a dozen
+ * after a while, the game at half speed); */
+bool32 SqueakHeldAtEdge(struct SqueakObject *s) {
+    struct ObjectBase *base = &s->obj.base;
+    struct LevelInfo *level = &gCurLevelInfo[base->unk56];
+    s32 vx = base->flags & 1 ? -s->vx : s->vx;
+
+    if (!(base->flags & 0x100)) return FALSE;
+    return (vx < 0 && base->x <= level->levelMinPosition.x) || (vx > 0 && base->x >= level->levelMaxPosition.x)
+           || (s->vy > 0 && base->y <= level->levelMinPosition.y) || (s->vy < 0 && base->y >= level->levelMaxPosition.y);
+}
+
 // SqueakBoxAt(); A box of the character's (KatAM's: x ahead, y down, pixels from its spot) in the room, as it faces;
 static void SqueakBoxAt(struct SqueakObject *s, const s8 *b, s32 *r) {
     s32 x = s->obj.base.x, y = s->obj.base.y;

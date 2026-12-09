@@ -1308,7 +1308,9 @@ static void *SqueakCreateRope(struct ObjectTemplate *template, u8 playerId) {
  * on a wall it breaks (the block-break sound, a puff, a piece flying off spinning, animation 1); it hurts as the other gimmicks do (a
  * plain hit). Its quakes (the owner, of those left out: "I want them"): landing after a fall (the DS's 0x02035FC4(4, 16, 2): a 16-frame
  * quake, KatAM's 14-frame shake, 1), and bursting on a wall (the DS's bigger 7: KatAM's longest timed shake, 24 frames, 3); a fall is
- * BOULDER_FALL_FRAMES frames in the air or more (going over a slope's bumps isn't one); */
+ * BOULDER_FALL_FRAMES frames in the air or more (going over a slope's bumps isn't one). Unlike the DS's, every one in the room rolls
+ * from the start, whatever its bits 4-5, and comes again from its spot after it burst (BoulderAgain(); the owner: "Boulders should be
+ * moving always, not only when Kirby passes a certain part of the map"); */
 struct SqueakBoulder {
     struct Object obj;
     struct SqueakGimmickSprite spr;
@@ -1318,8 +1320,11 @@ struct SqueakBoulder {
     u8 air;
     u16 timer;
     u32 rolled;
+    u8 stuck;
 };
 #define BOULDER_FALL_FRAMES 8
+// (frames it rolls without getting anywhere before it breaks as on a wall: 0x4E4's, wedged in a dip between two slopes, spun in place);
+#define BOULDER_STUCK_FRAMES 8
 #define BOULDER_LAND_SHAKE 1
 #define BOULDER_BURST_SHAKE 3
 #define BOULDER_WAIT 0
@@ -1335,6 +1340,8 @@ struct SqueakBoulder {
 // (a step of its turn: the ball's round, 2π × 30 pixels, over 16, in 1/256 pixels);
 #define BOULDER_STEP_LENGTH 0xBC0
 #define BOULDER_PIECE_FRAMES 48
+// (frames after it burst before it rolls again from its spot, once the spot is off screen);
+#define BOULDER_AGAIN 120
 static const u16 sBoulderRamp[4][2] = { { 0x2F, 0x200 }, { 0x40, 0x300 }, { 0x61, 0x400 }, { 0x61, 0x400 } };
 
 // (the rows down from its middle to the first with ground under x, 6 at most);
@@ -1410,6 +1417,74 @@ static void BoulderBreakUnder(struct Object *obj) {
             }
 }
 
+/* BoulderBoxTop(); Its terrain box's top kept inside the room: KatAM's terrain (ObjectMain's sub_0809D8C8) shifts a box whose top is
+ * over the room's down into it before testing, and back after, so a ball resting by the room's top (0x451's, its shaft 56 pixels
+ * high, the ball 58) was pushed out of the floor at the shifted spot each frame and rose (the owner: "Room 0x451 boulders move up
+ * for whatever reason?"); */
+static void BoulderBoxTop(struct Object *obj) {
+    s32 over = gCurLevelInfo[obj->base.unk56].levelMinPosition.y - obj->base.y;
+    s32 top = -BOULDER_RADIUS;
+
+    if (over > top * 0x100) top = (over + 0xFF) >> 8;
+    if (top > BOULDER_RADIUS) top = BOULDER_RADIUS;
+    obj->base.unk3D = top;
+}
+
+// (the spot it starts at: InitObject's);
+static s32 BoulderSpotX(struct Object *obj) { return obj->objTemplate->x * 0x100; }
+static s32 BoulderSpotY(struct Object *obj) { return obj->objTemplate->y * 0x100; }
+
+// (in the room: one over it, 4-6-7's in room 0x4C1, waits for its trigger, or the three would fall in at once);
+static bool32 BoulderAtOnce(struct ObjectTemplate *template) {
+    return !(template->unk14 & 0x30) || template->y >= 0;
+}
+
+// (its spot, with the ball's round, in sight of the camera);
+#define BOULDER_SIGHT (BOULDER_RADIUS + 16)
+static bool32 BoulderSpotSeen(struct Object *obj) {
+    struct LevelInfo *level = &gCurLevelInfo[gLocalPlayerId];
+    s32 x = (BoulderSpotX(obj) - level->viewportPosition.x) >> 8, y = (BoulderSpotY(obj) - level->viewportPosition.y) >> 8;
+
+    return x > -BOULDER_SIGHT && x < DISPLAY_WIDTH + BOULDER_SIGHT && y > -BOULDER_SIGHT && y < DISPLAY_HEIGHT + BOULDER_SIGHT;
+}
+
+/* (the ball in sight of the camera: its quakes, sound and puff only then; KatAM's shake and object sounds take the whole room, and one
+ * rolling out of sight, from the start now, would rumble on wherever Kirby is); */
+static bool32 BoulderSeen(struct Object *obj) {
+    struct LevelInfo *level = &gCurLevelInfo[gLocalPlayerId];
+    s32 x = (obj->base.x - level->viewportPosition.x) >> 8, y = (obj->base.y - level->viewportPosition.y) >> 8;
+
+    return obj->base.roomId == gKirbys[gLocalPlayerId].base.roomId && x > -BOULDER_SIGHT && x < DISPLAY_WIDTH + BOULDER_SIGHT
+           && y > -BOULDER_SIGHT && y < DISPLAY_HEIGHT + BOULDER_SIGHT;
+}
+
+static void BoulderStart(struct Object *obj, struct SqueakBoulder *b) {
+    b->stuck = 0;
+    b->way = 0;
+    b->rolled = 0;
+    b->timer = 0;
+    b->air = 0;
+    b->state = BOULDER_WAIT;
+    if (BoulderAtOnce(obj->objTemplate)) {
+        b->state = BOULDER_ROLL;
+        obj->base.flags &= ~(0x800 | 0x100);
+    }
+    BoulderBoxTop(obj);
+    BoulderTurn(obj, b);
+}
+
+/* BoulderAgain(); Back at its spot, as it started (the owner: "Boulders should be moving always, not only when Kirby passes a certain
+ * part of the map": after it burst, the next one comes, out of sight; the same object, so a room never has more than its own); */
+static void BoulderAgain(struct Object *obj, struct SqueakBoulder *b) {
+    obj->base.x = BoulderSpotX(obj);
+    obj->base.y = BoulderSpotY(obj);
+    obj->base.xspeed = obj->base.yspeed = 0;
+    obj->base.flags &= ~0x400;
+    obj->base.flags |= 0x800 | 0x100;
+    b->spr.unseen = FALSE;
+    BoulderStart(obj, b);
+}
+
 static void SqueakBoulderMain(struct Object *obj) {
     struct SqueakBoulder *b = (struct SqueakBoulder *)obj;
     u16 frames = sBoulderRamp[obj->objTemplate->unk14 >> 6 & 3][0], top = sBoulderRamp[obj->objTemplate->unk14 >> 6 & 3][1];
@@ -1428,12 +1503,27 @@ static void SqueakBoulderMain(struct Object *obj) {
         break;
     case BOULDER_ROLL:
         obj->base.unk68 |= 3 | 0x80;
-        // (on a wall it ran into: it breaks);
-        if (obj->base.xspeed != 0 && (obj->base.unk62 & 3)) {
+        BoulderBoxTop(obj);
+        // (fallen out of the room: gone, to come again);
+        if (obj->base.y > gCurLevelInfo[obj->base.unk56].levelMaxPosition.y + (BOULDER_RADIUS * 2 << 8)) {
+            obj->base.flags |= 0x400 | 0x800 | 0x100;
+            obj->base.xspeed = obj->base.yspeed = 0;
+            b->state = BOULDER_GONE;
+            b->timer = 0;
+            break;
+        }
+        // (rolling and not getting anywhere: x where it was before its last move, unk48);
+        if (obj->base.xspeed != 0 && obj->base.x == obj->base.unk48) {
+            if (b->stuck < 0xFF) b->stuck++;
+        } else b->stuck = 0;
+        // (on a wall it ran into, or wedged: it breaks);
+        if (obj->base.xspeed != 0 && ((obj->base.unk62 & 3) || b->stuck >= BOULDER_STUCK_FRAMES)) {
             BoulderBreak(obj, b->way);
-            PlaySfx(&obj->base, SQUEAK_SE(0x4F)); // (the DS's 0x4F);
-            RequestScreenShake(BOULDER_BURST_SHAKE, &obj->base);
-            CreateEffectObject(&obj->base, 0, 0x292, 0);
+            if (BoulderSeen(obj)) {
+                PlaySfx(&obj->base, SQUEAK_SE(0x4F)); // (the DS's 0x4F);
+                RequestScreenShake(BOULDER_BURST_SHAKE, &obj->base);
+                CreateEffectObject(&obj->base, 0, 0x292, 0);
+            }
             GimmickPlay(obj, &b->spr, BOULDER_PIECE_ANIM);
             obj->base.flags |= 0x100;
             obj->base.xspeed = -b->way * 0x100;
@@ -1449,7 +1539,7 @@ static void SqueakBoulderMain(struct Object *obj) {
             if (b->air < 0xFF) b->air++;
         } else {
             // (landed after a fall: a quake);
-            if (b->air >= BOULDER_FALL_FRAMES) RequestScreenShake(BOULDER_LAND_SHAKE, &obj->base);
+            if (b->air >= BOULDER_FALL_FRAMES && BoulderSeen(obj)) RequestScreenShake(BOULDER_LAND_SHAKE, &obj->base);
             b->air = 0;
             // (on flat ground it keeps the way it went; one that hasn't gone yet stays, as the DS's body at rest: 2-4-2's in their pockets);
             if ((slope = Downhill(obj)) != 0) b->way = slope;
@@ -1468,6 +1558,11 @@ static void SqueakBoulderMain(struct Object *obj) {
         obj->base.flags |= 0x400 | 0x800;
         obj->base.xspeed = obj->base.yspeed = 0;
         b->state = BOULDER_GONE;
+        b->timer = 0;
+        break;
+    case BOULDER_GONE:
+        if (b->timer < BOULDER_AGAIN) b->timer++;
+        else if (!BoulderSpotSeen(obj)) BoulderAgain(obj, b);
         break;
     }
 }
@@ -1483,17 +1578,7 @@ static void *SqueakCreateBoulder(struct ObjectTemplate *template, u8 playerId) {
     obj->base.unk5C |= 0x20;
     ObjectSetBounds(&obj->base, -BOULDER_RADIUS, -BOULDER_RADIUS, BOULDER_RADIUS, BOULDER_RADIUS + 2);
     sub_0803E2B0(&obj->base, -BOULDER_RADIUS + 2, -BOULDER_RADIUS + 2, BOULDER_RADIUS - 2, BOULDER_RADIUS);
-    b->way = 0;
-    b->rolled = 0;
-    b->timer = 0;
-    b->air = 0;
-    b->state = BOULDER_WAIT;
-    // (bits 4-5 0: rolling at once, the terrain its own);
-    if (!(template->unk14 & 0x30)) {
-        b->state = BOULDER_ROLL;
-        obj->base.flags &= ~(0x800 | 0x100);
-    }
-    BoulderTurn(obj, b);
+    BoulderStart(obj, b);
     obj->unk78 = SqueakBoulderMain;
     return obj;
 }

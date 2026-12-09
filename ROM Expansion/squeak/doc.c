@@ -1270,7 +1270,7 @@ static bool32 ThingBody(struct SqueakObject *s) {
         return TRUE;
     case THING_BOLT_FLY:    // 0x020DF0F8;
         SqueakMove(s);
-        if (!InView(s)) s->obj.base.flags |= 0x1000;
+        if (!InView(s) || SqueakHeldAtEdge(s)) s->obj.base.flags |= 0x1000;
         break;
     case THING_BOMB_FALL:   // 0x020DECF8: within 8 pixels of Kirby's height, bursting;
         y = SQ_Y(&s->obj);
@@ -1284,7 +1284,7 @@ static bool32 ThingBody(struct SqueakObject *s) {
             break;
         }
         SqueakMove(s);
-        if (!InView(s)) s->obj.base.flags |= 0x1000;
+        if (!InView(s) || SqueakHeldAtEdge(s)) s->obj.base.flags |= 0x1000;
         break;
     case THING_BOMB_BURST:  // 0x020DEC9C: 8 frames;
         if (T_COUNT(s)++ >= 8) s->obj.base.flags |= 0x1000;
