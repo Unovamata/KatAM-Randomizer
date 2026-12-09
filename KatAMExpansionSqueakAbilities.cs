@@ -21,7 +21,11 @@ namespace KatAMRandomizer {
         /* KatAM's animation indexes and the DS motions shown there: the ability's _cmn animation (>= 0), or ~k its .mca's composite k
          * (an animation after its own). KatAM's (its emulator): 0 standing, 1 crouching, 2-9 on slopes (standing, crouching, four
          * slopes), 11 walking, 13 sliding, 14 its end, 15 the jump's rise, 16 its flip, 17 falling, 22 braking to turn, 24 a high jump's
-         * top, 25 dashing, 31 puffing up, 32 flapping, 33 floating, 36 letting the air out, 41 landing. The DS's: each ability's own
+         * top, 25 dashing, 31 puffing up, 32 flapping, 33 floating, 36 letting the air out, 41 landing, 95 and 96 getting the ability
+         * (its pose on the ground and in the air, sub_0805CB88's: these abilities' base is Normal; KatAM's own Normal frames, no hat on
+         * them for these, read as a smooch, the owner: "When kirby turns into one of thee custom abilities from SS, Kirby does a smooch
+         * like sprite instead of the expected sprite": the DS's files have no pose of its own for it, so its standing and its fall,
+         * Kirby in the ability's look as the DS shows him once he has it). The DS's: each ability's own
          * numbers, from the animation its states play (Kirby's state forced in the DS's emulator: 0x60 standing, 0x64 crouching, 0x68
          * walking, 0x6C dashing, 0x70 braking, 0x74 the jump (its rise, flip at 0x7C, fall at 0xB8, landing), 0x80 puffing up, 0x84
          * floating, 0x8C sliding, 0x9C letting the air out), its slopes the eight after its crouch, its flap the one before its float;
@@ -42,7 +46,7 @@ namespace KatAMRandomizer {
             // (the slopes: the eight after the crouch, the same kind, plain or composite);
             for (int i = 0; i < 8; i++) pairs.Add((2 + i, crouch >= 0 ? crouch + 1 + i : ~(~crouch + 1 + i)));
             pairs.AddRange(new[] { (11, m[2]), (25, m[3]), (22, m[4]), (13, m[5]), (14, crouch), (15, m[6]), (16, m[7]), (24, m[8]), (17, m[8]),
-                                   (41, m[9]), (31, m[10]), (32, m[11]), (33, m[12]), (36, m[13]) });
+                                   (41, m[9]), (31, m[10]), (32, m[11]), (33, m[12]), (36, m[13]), (95, m[0]), (96, m[8]) });
             return pairs.ToArray();
         }
 
@@ -156,8 +160,10 @@ namespace KatAMRandomizer {
         /* The Squeak Squad abilities' HUD portraits (KatAM's 40x48 cards, 5x6 tiles row by row, NidlAbilityPortrait's): the name band as
          * KatAM's (rows 0-2 and 14-15 the band's color, 0; 3 and 13 black rules; the name on black in rows 4-12, in the narrow letters of
          * KatAM's "NORMAL" and "MISSILE", 2-pixel strokes, drawn here), a black rule (16), then the picture (rows 17-47, black sides): a
-         * burst in the ability's colors behind Kirby as the DS draws him with it, standing (his _cmn's standing motion, its first step).
-         * Colors: 0 the band's, 1 black, 2 the name's, 3-5 the burst's (dark, mid, light), 6-15 Kirby's (his own, merged to fit); */
+         * burst in the ability's colors behind the ability's own icon as the DS draws it (item/copy's animation of its ability number + 6,
+         * PortraitIcons: the shuriken, the cat's face, the bubble, the metal gem of its ability bubbles; the owner: "Replace the SS ability
+         * portraits with their actual icon in the DS rendition"), in the middle of the burst. Colors: 0 the band's, 1 black, 2 the
+         * name's, 3-5 the burst's (dark, mid, light), 6-15 the icon's (its own, merged to fit); */
         static readonly Dictionary<char, string[]> PortraitLetters = new Dictionary<char, string[]> {
             ['A'] = new[] { ".###.", "##.##", "##.##", "##.##", "#####", "##.##", "##.##", "##.##", "##.##" },
             ['B'] = new[] { "####.", "##.##", "##.##", "##.##", "####.", "##.##", "##.##", "##.##", "####." },
@@ -177,12 +183,15 @@ namespace KatAMRandomizer {
             ("BUBBLE", new[] { (4, 18, 28), (16, 28, 31), (8, 18, 26), (14, 24, 30), (22, 29, 31) }),
             ("METAL", new[] { (12, 13, 16), (24, 26, 29), (8, 9, 12), (13, 14, 18), (19, 21, 25) }),
         };
-        const int PortraitKirbyColors = 10;
+        const int PortraitIconColors = 10;
+        // (item/copy's animations: the DS's abilities 0x13, 0x15, 0x16 and 0x17, Ninja's, Animal's, Bubble's and Metal's, each + 6);
+        static readonly int[] PortraitIcons = { 0x13 + 6, 0x15 + 6, 0x16 + 6, 0x17 + 6 };
 
         // SqueakAbilityPortraits(); Each Squeak Squad ability's portrait: its 16 colors and its 30 tiles (see above);
         static (ushort[] palette, byte[] tiles)[] SqueakAbilityPortraits(byte[] squeak) {
             (ushort[], byte[])[] portraits = new (ushort[], byte[])[SqueakAbilityFiles.Length];
             static ushort Rgb((int r, int g, int b) c) => (ushort)(c.r | c.g << 5 | c.b << 10);
+            SqueakCharacter icons = ReadSqueakCharacter(squeak, "copy", "item");
             for (int a = 0; a < SqueakAbilityFiles.Length; a++) {
                 (string name, (int r, int g, int b)[] colors) = PortraitThemes[a];
                 int[,] card = new int[40, 48];      // (color indexes; 0 the band's color everywhere at first);
@@ -200,7 +209,7 @@ namespace KatAMRandomizer {
                     left += letter[0].Length + 1;
                 }
 
-                // The burst: 16 rays about a point under Kirby, alternately dark and mid, a light glow around him;
+                // The burst: 16 rays about the icon's middle, alternately dark and mid, a light glow around it;
                 const double centerX = 19.5, centerY = 33;
                 for (int y = 17; y < 48; y++)
                     for (int x = 0; x < 40; x++) {
@@ -210,22 +219,25 @@ namespace KatAMRandomizer {
                         card[x, y] = Math.Sqrt((x - centerX) * (x - centerX) + (y - centerY) * 1.2 * ((y - centerY) * 1.2)) < 9 ? 5 : ray == 1 ? 4 : 3;
                     }
 
-                // Kirby: his standing motion's first step, as the DS draws him (every palette's colors, see SqueakCanvas());
-                SqueakCharacter character = SqueakFlattenComposites(ReadSqueakCharacter(squeak, SqueakAbilityFiles[a] + "_cmn", "kirby"));
-                int standing = SqueakAbilityMotions[a][0], plain = character.Anims.Count - character.Composites.Count;
-                SqueakStep step = character.Anims[standing >= 0 ? standing : plain + ~standing].Steps.First(st => st.Frames > 0);
+                // The icon: its animation's first step, as the DS draws it (every palette's colors; SqueakCanvas() mirrors, for KatAM's
+                // enemies, who face left: read back the other way here);
+                SqueakCharacter character = icons;
+                SqueakStep step = character.Anims[PortraitIcons[a]].Steps.First(st => st.Frames > 0);
                 Dictionary<(int palette, int color), int> colorMap = new Dictionary<(int, int), int>();
                 List<ushort> rgb = new List<ushort>();
                 for (int p = 0; p < character.Palettes.Count; p++)
                     for (int c = 1; c < 16; c++) { colorMap[(p, c)] = rgb.Count + 1; rgb.Add(character.Palettes[p][c]); }
-                int[,] canvas = SqueakCanvas(character, step.Cell, colorMap);
-                int size = canvas.GetLength(0), minX = size, maxX = -1, maxY = -1;
+                int[,] mirrored = SqueakCanvas(character, step.Cell, colorMap);
+                int size = mirrored.GetLength(0), minX = size, maxX = -1, minY = size, maxY = -1;
+                int[,] canvas = new int[size, size];
                 for (int x = 0; x < size; x++)
-                    for (int y = 0; y < size; y++)
-                        if (canvas[x, y] != 0) { minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y); }
-                if (maxX < 0) throw new InvalidOperationException($"Squeak Squad's {SqueakAbilityFiles[a]} Kirby has no standing frame.");
+                    for (int y = 0; y < size; y++) {
+                        canvas[x, y] = mirrored[size - 1 - x, y];
+                        if (canvas[x, y] != 0) { minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y); }
+                    }
+                if (maxX < 0) throw new InvalidOperationException($"Squeak Squad's {SqueakAbilityFiles[a]} icon has no frame.");
 
-                /* His colors cut to PortraitKirbyColors (and black, the card's): the closest two (by their pixels' counts' weighted
+                /* Its colors cut to PortraitIconColors (and black, the card's): the closest two (by their pixels' counts' weighted
                  * average) merged until they fit; a color merged with black is black; */
                 Dictionary<int, int> counts = new Dictionary<int, int>();
                 foreach (int value in canvas) if (value != 0) counts[value] = counts.GetValueOrDefault(value) + 1;
@@ -234,7 +246,7 @@ namespace KatAMRandomizer {
                     return ((double)(c & 31), (double)(c >> 5 & 31), (double)(c >> 10 & 31), (double)kv.Value, false, new List<int> { kv.Key });
                 }).ToList();
                 groups.Add((0, 0, 0, 1e9, true, new List<int>()));
-                while (groups.Count(g => !g.black) > PortraitKirbyColors) {
+                while (groups.Count(g => !g.black) > PortraitIconColors) {
                     (int i, int j, double d) closest = (-1, -1, double.MaxValue);
                     for (int i = 0; i < groups.Count; i++)
                         for (int j = i + 1; j < groups.Count; j++) {
@@ -259,10 +271,10 @@ namespace KatAMRandomizer {
                     if (!g.black) palette[at] = (ushort)((int)Math.Round(g.r) | (int)Math.Round(g.g) << 5 | (int)Math.Round(g.b) << 10);
                     foreach (int member in g.members) index[member] = at;
                 }
-                // (his feet on row 46, in the middle);
-                int offsetX = 20 - (minX + maxX + 1) / 2, offsetY = 46 - maxY;
+                // (in the burst's middle);
+                int offsetX = 20 - (minX + maxX + 1) / 2, offsetY = (int)centerY - (minY + maxY + 1) / 2;
                 for (int x = minX; x <= maxX; x++)
-                    for (int y = 0; y <= maxY; y++) {
+                    for (int y = minY; y <= maxY; y++) {
                         int cx = x + offsetX, cy = y + offsetY;
                         if (canvas[x, y] != 0 && cx >= 1 && cx < 39 && cy >= 17 && cy < 48) card[cx, cy] = index[canvas[x, y]];
                     }
@@ -290,13 +302,19 @@ namespace KatAMRandomizer {
             }).ToList()
         };
 
+        /* The longest a looping motion made of a composite plays before it starts again (SqueakFlattenComposites' `longest`): the DS's
+         * composites go on past their own end (Bubble Kirby's 4-frame ones run their 16-78-frame parts through; cut at 4 frames, his run
+         * showed two of its eight steps and his bubbles stood still: the owner, "When kirby is jumping with bubble, bubbles are
+         * misplaced", "Running with Bubble looks very weird"); */
+        const int SqueakMotionCycleMost = 160;
+
         static (int[] bodies, int[] hats) BuildSqueakAbilityLooks(byte[] rom, byte[] squeak, int normalBody, int tilesBase, int paletteBase, ref int cursor,
                                                                   int firstAnimId, List<int> animVariants, List<int> animAttributes, List<int> animOams) {
             int place = cursor;     // (Local functions can't use `cursor`);
             int[] bodies = new int[SqueakAbilityFiles.Length], hats = new int[SqueakAbilityFiles.Length];
 
             for (int a = 0; a < SqueakAbilityFiles.Length; a++) {
-                SqueakCharacter character = SqueakFlattenComposites(ReadSqueakCharacter(squeak, SqueakAbilityFiles[a] + "_cmn", "kirby"));
+                SqueakCharacter character = SqueakFlattenComposites(ReadSqueakCharacter(squeak, SqueakAbilityFiles[a] + "_cmn", "kirby"), SqueakMotionCycleMost);
                 int plain = character.Anims.Count - character.Composites.Count;
 
                 // The motions: each its steps' cells (a step drawn moved, its cell's copy with its pieces moved: the frames hold no offset);
@@ -339,18 +357,33 @@ namespace KatAMRandomizer {
                 hatPalettes[0].CopyTo(rom, hatPaletteAt);
                 int hatPalette = (hatPaletteAt - paletteBase) / 32;
 
-                // Data: per anim, tiles (aligned to the tiles base), attributes and OAM (as BuildMotions());
+                /* Data: per anim, tiles (aligned to the tiles base), attributes and OAM (as BuildMotions()); a frame's tiles the same as an
+                 * earlier one's written once (the same body under Bubble's bubbles, SqueakMotionCycleMost's frames: its GetTiles the first's); */
                 (int tileIndex, int[] frameTile) WriteFrames(List<(byte[] tiles, ushort[] oams, short[] attributes, int palette)> frames) {
-                    int tilesAt = Allocate(ref place, Math.Max(32, frames.Sum(f => f.tiles.Length)), 32, tilesBase);
+                    Dictionary<string, int> written = new Dictionary<string, int>();
+                    List<int> firsts = new List<int>();
+                    int tileCount = 0;
+                    foreach ((byte[] tiles, ushort[] _, short[] _, int _) in frames) {
+                        string key = Convert.ToBase64String(tiles);
+                        if (tiles.Length > 0 && written.TryGetValue(key, out int at)) { firsts.Add(at); continue; }
+                        written[key] = tileCount;
+                        firsts.Add(-1);
+                        tileCount += tiles.Length / 32;
+                    }
+                    int tilesAt = Allocate(ref place, Math.Max(32, tileCount * 32), 32, tilesBase);
                     int attributesAt = Allocate(ref place, frames.Count * 12, 4), oamsAt = Allocate(ref place, Math.Max(2, frames.Sum(f => f.oams.Length) * 2), 4);
                     int[] frameTile = new int[frames.Count];
                     for (int i = 0, tile = 0, oam = 0; i < frames.Count; i++) {
                         (byte[] tiles, ushort[] oams, short[] attributes, int _) = frames[i];
-                        tiles.CopyTo(rom, tilesAt + tile * 32);
+                        if (firsts[i] >= 0) {
+                            frameTile[i] = firsts[i];
+                        } else {
+                            tiles.CopyTo(rom, tilesAt + tile * 32);
+                            frameTile[i] = tile;
+                            tile += tiles.Length / 32;
+                        }
                         WriteShorts(rom, attributesAt + i * 12, (short)(oam / 3), attributes[1], attributes[2], attributes[3], attributes[4], attributes[5]);
                         for (int o = 0; o < oams.Length; o++) WriteShort(rom, oamsAt + (oam + o) * 2, oams[o]);
-                        frameTile[i] = tile;
-                        tile += tiles.Length / 32;
                         oam += oams.Length;
                     }
                     animAttributes.Add(attributesAt);
