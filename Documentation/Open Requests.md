@@ -14,16 +14,18 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   dropped 5 frames each, in one burst, 8 before. 0x48B itself not measured.)
 - The owner: "Squeak lairs are very prone to lag and garbage tiles." (Garbage tiles not reproduced: six lairs' fights, every
   sprite's VRAM its own, the heap at most 338 of 512. Room 0x49C's garbled sprites were the gimmicks' VRAM, fixed.)
-- The owner: "Room 0x466 heavy lag."
+- The owner: "Room 0x466 heavy lag." (Kirby at its first door for 40 seconds, paused and unpaused: no frame dropped. Where in the
+  room, and with what?)
 - The owner: "There's sometimes sound corruption and heavy lag. The room 0x451 started playing corrupted sounds and lag like crazy until
   the framerate fixed itself. I had the screen paused and it started doing that." And again: "The sound corruption in this room
   is really apparent, even the crashes. I think these crashes are because of the boulders, are you tracking its instances and
   objects so these don't corrupt the game?" And: "Another sound corruption at 0x4E3. Stay in every room a while, speed up the game
   if necessary, pause, and check if they get corrupted." (Not reproduced. Checked in the GBA emulator, USA, randomized build:
-  Kirby at the first door of each Squeak Squad room (rooms 0x400 to 0x4C6 so far, 195 rooms) for 40 seconds, then paused, then unpaused: none lagged more
-  than 3 frames in 600, the sound driver's code and state stayed whole, at most 40 of KatAM's 128 tasks were in use and
-  both heaps kept room to spare; Kirby running and attacking round 0x451 and 0x4E3 for 2 minutes each, the sound recorded: no
-  clicks or bursts, nothing changed across a pause. Changed meanwhile: the silent sample every converted song's drum kit uses
+  Kirby at the first door of every Squeak Squad room with a door (475 rooms) for 40 seconds, then paused, then unpaused: the
+  sound driver's code and state stayed whole everywhere, at most 48 of KatAM's 128 tasks were in use, both heaps kept over
+  6 KB free, and every room but six dropped at most 3 frames in 600 (0x451, 0x466 and 0x4E3 none); 0x445, 0x454, 0x463,
+  0x4C1, 0x4C2 and 0x58F drop 9 to 16 steadily, as in the sweep before. Kirby running and attacking round 0x451 and 0x4E3
+  for 2 minutes each, the sound recorded: no clicks or bursts, nothing changed across a pause. Changed meanwhile: the silent sample every converted song's drum kit uses
   was left as 0xFF free space and read as a sample looping outside itself (a possible cause); the boulders each stay one object,
   their quakes and sounds only in view; Spinni's shurikens no longer pile up at room 0x515's edge (half speed after a while).
   Does it still happen, and what was on screen when it did?)
