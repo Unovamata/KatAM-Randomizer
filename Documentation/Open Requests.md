@@ -102,8 +102,8 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
 - The owner: "Hammer on 0x464 makes the screen vibrate like crazy."
 
 ## 5. Hubs and the map tracker
-- The owner: "In SS's hub, the yellow mirror is a 1 way mirror."
-- The owner: "In the KatAM's hub, the SS door should be either in the position where the NiDL door is if there's no NiDL expansion or
-  next to the NiDL door if there's a NiDL expansion."
-- The owner: "The NiDL initial door should be Kirby pink."
-- The owner: "The map tracker should use KatAM arrow sprites instead, no need to reinvent the wheel with custom arrows."
+- The owner: "In SS's hub, the yellow mirror is a 1 way mirror." (Not found: in the expansion-only and the randomized builds the
+  Squeak Squad hub's golden mirror (19, 14) leads to Prism Plains 1's first room, onto its mirror back at 3, 9, which leads back onto
+  the golden one; the map tracker reads them as a two-way pair too. Which build, and which way didn't work: no mirror where Kirby
+  came out, or one leading elsewhere? Central Circle's own golden mirror is one-way in a randomized ROM with mirrors shuffled, the
+  base randomizer's start.)

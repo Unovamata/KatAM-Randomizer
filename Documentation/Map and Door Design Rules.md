@@ -123,7 +123,8 @@ of) must pass after any change.
 - **A switch room's 2 floor mirrors lead into 2 different rooms** (the owner, of room 0x48F: "no button hub can send the player to
   the same room, we have 2 doors for a reason so players never get stuck and keep cycling through the areas").
 - The NiDL hub (a Central Circle copy at night) has one door per level, as Central Circle has one per area. It is reached
-  through a pink mirror in Central Circle (at 11, 14, beside Central Circle's own golden one), and a mirror at the same spot in the
+  through a mirror in Kirby's pink in Central Circle (at 11, 14, beside Central Circle's own golden one; the owner: "The NiDL
+  initial door should be Kirby pink": the golden mirror's gold turned to Kirby's own pinks), and a mirror at the same spot in the
   NiDL hub leads back, drawn in Central Circle's sky blue (the owner: "change that pink door color in both hubs for something that
   better represents KatAM's hub"; `KatAMHubMirrorColor()`).
 - **The NiDL hub has Central Circle's ability room door**, at the same spot (top left, cell 3, 4), drawn as Central Circle's,
@@ -139,7 +140,9 @@ of) must pass after any change.
 
 - **The Squeak Squad hub** (the owner: "The way in is a copy of the main game's central circle. We will later decide on position
   and visuals, the entrance door to the area is a grey door"): a copy of Central Circle (its own tiles, its doors gone), reached
-  through the grey door on Central Circle's floor (cell 11, 18, left of its bottom door): KatAM's door object in its grey stone frame
+  through the grey door on Central Circle's platform (the owner: "the SS door should be either in the position where the NiDL door
+  is if there's no NiDL expansion or next to the NiDL door if there's a NiDL expansion": cell 11, 14 without the NiDL rooms; with
+  them 13, 14, right of the NiDL hub's mirror, under the Dimension Mirror): KatAM's door object in its grey stone frame
   (design 16), open from the start, with KatAM's sparkle until Kirby first goes through (`SqueakGreyDoorDesign`). As the NiDL hub,
   its way back is a mirror on its platform's left end (11, 14; the owner: "The way back to the KatAM's hub should be in the same
   position as the pink door"), in Central Circle's sky blue, Kirby landing on the grey door, and the grey door landing him on it.

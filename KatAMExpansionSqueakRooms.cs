@@ -3953,7 +3953,8 @@ namespace KatAMRandomizer {
                  * shown by the world's big switch (its slot); the designs: the hub's KatAM's hub door's, a KatAM room's its own (KatAMDesigns),
                  * the world's that of Central Circle's door it took in the hub (the area's whose door it is). The KatAM rooms' edits wait
                  * for the randomizer (squeakFinish, FinishRooms()), as NiDL's do; */
-                Door greyDoor = new Door(SqueakHubDoor.x, SqueakHubDoor.y, hubRoom, MainHubReturn.x + 1, MainHubReturn.y + 1, (byte)(MainHubReturn.x * 2 < centralCircle.Width ? 1 : 2),
+                (int x, int y) greyDoorAt = SqueakHubDoor(nidlRooms);
+                Door greyDoor = new Door(greyDoorAt.x, greyDoorAt.y, hubRoom, MainHubReturn.x + 1, MainHubReturn.y + 1, (byte)(MainHubReturn.x * 2 < centralCircle.Width ? 1 : 2),
                                          Design: SqueakGreyDoorDesign);
                 var linkEdits = new List<(int room, ((int x, int y) door, int drawX, ((int x, int y) from, (int x, int y) to)[] moves, (int from, int to)[] statues, int[] landings) plan, Door back)>();
                 foreach (int world in switchDoors.Keys.OrderBy(w => w)) {
@@ -4007,7 +4008,7 @@ namespace KatAMRandomizer {
                 }
                 squeakPlanned[hubRoom] = squeakHubDoors.Append(squeakAbilityDoor).ToList();
                 squeakPlanned[CentralCircle] = squeakPlanned.GetValueOrDefault(CentralCircle, new List<Door>())
-                    .Append(new Door(SqueakHubDoor.x, SqueakHubDoor.y, hubRoom, SqueakHubDoor.x + 1, SqueakHubDoor.y + 1, 1)).ToList();
+                    .Append(new Door(greyDoorAt.x, greyDoorAt.y, hubRoom, greyDoorAt.x + 1, greyDoorAt.y + 1, 1)).ToList();
 
                 /* The world map (KatAMExpansionWorldMap.cs: installed here without NiDL's rooms) and where Kirby is on it in Squeak Squad's
                  * rooms ("ROM Expansion/worldmap.c"'s gSqueakWorldRooms: each world's first room, the hub, the first switch room); */
