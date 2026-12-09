@@ -58,8 +58,8 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   presses a button but doesn't move forward as it would be the next logical step."
 - The owner: "Room 0x425 has unbreakable blocks and I don't know how to break them. Tried with a couple of abilities to no avail."
   (They're the DS's riveted bricks round the chest, KatAM's metal blocks: only attacks with KatAM's heavy-hit flag break them,
-  Hammer, Stone, Missile, Throw, a cannon's shot, and Metal's stomp and roll; Ninja's and Bubble's don't. Left as they are; Metal's
-  falling breaking them is under section 4.)
+  Hammer, Stone, Missile, Throw, a cannon's shot, and Metal's stomp, roll and now his fall onto them; Ninja's and Bubble's don't.
+  Left as they are.)
 - The owner: "Room 0x45E when burning the white smoke never leaves when activating the fire capsule thing. Room is very laggy in
   general in some sections while also leaving behind some tiles when burning things. There's even a fire capsule that doesn't do
   anything." (The tiles left behind are fixed: the logs' tops in the open cells over them now burn with them. Still open: the
@@ -68,7 +68,8 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
 - The owner: "Room 0x450 boulders not moving." (Not found from the code and data: the quake triggers, their messages to the
   boulders, the slopes under them and the boulders' code are as when they were checked rolling in the emulator. Which way was Kirby
   going through the room?)
-- The owner: "When killing a Ninja enemy the screen vibrates double than it should."
+- The owner: "When killing a Ninja enemy the screen vibrates double than it should." (Not found from the code: Bio Spark's defeat
+  goes through KatAM's own enemy defeat, which shakes once, as for every other enemy. Which attack beat it, and in which room?)
 
 ## 4. Squeak Squad: Kirby, abilities and pedestals
 - The owner: "Scroll abilities don't seem to be upgrading, I got the Ice Scroll and the Ice ability is the same as ever." (Checked in
@@ -87,17 +88,11 @@ finishes it says how it was checked). The design rules for doors, mirrors and hu
   does Tedhaun, which gives Ghost on the DS.)
 - The owner: "Do Ice abilities can put out fire objects in the original Squeak Squad." (Done for the candles: a lit one goes out at an
   Ice Kirby's attack. The lava rooms' fire columns burn on their timers as before: does the DS's Ice put those out too?)
-- The owner: "Replace the SS ability portraits with their actual icon in the DS rendition."
-- The owner: "When kirby turns into one of thee custom abilities from SS, Kirby does a smooch like sprite instead of the expected
-  sprite."
-- The owner: "Kirby ability Ninja shows garbled tiles."
-- The owner: "If you hit an enemy with a ninja star and the enemy dies, the star stays stuck in the place it hit."
-- The owner: "When using the Ninja's blade attack, sound bugs out and the hit SFX starts sounding like a thousand times."
-- The owner: "Does metal have any attacks whatsoever?"
-- The owner: "When walking with metal, the screen vibrates like crazy at times."
-- The owner: "Metal should break stakes and metallic blocks when falling as it makes the most sense."
-- The owner: "When kirby is jumping with bubble, bubbles are misplaced." And: "Running with Bubble looks very weird."
-- The owner: "Hammer on 0x464 makes the screen vibrate like crazy."
+- The owner: "Kirby ability Ninja shows garbled tiles." (Not found from the code: every one of Ninja's frames fits in Kirby's
+  sprite memory. In which move, or where?)
+- The owner: "Hammer on 0x464 makes the screen vibrate like crazy." (Room 0x464 is 2-6-7. Nothing in it shakes for Hammer alone:
+  KatAM's Hammer shakes once per swing when its head hits the ground, and the room's switch opens and shuts its two stone pillars,
+  each change a short shake. Was it each swing on the ground, or the pillars moving after the switch was hit?)
 
 ## 5. Hubs and the map tracker
 - The owner: "In SS's hub, the yellow mirror is a 1 way mirror." (Not found: in the expansion-only and the randomized builds the

@@ -191,13 +191,42 @@ namespace KatAMRandomizer {
             };
         }
 
+        /* SqueakCompositeCycle(); How many frames a looping composite's flat animation takes (SqueakFlattenComposites' `longest`): its
+         * own, made a multiple of each of its absolute looping parts' lengths (its body's first, the part drawn at its spot, then the
+         * shortest) while that stays within `longest`; then repeated, within `longest`, until each part left out has played through once
+         * at least (Bubble Kirby's bubbles off his cap, 78 frames: in his 80-frame dash, 4 of its 20-frame runs, they start again 2
+         * frames early). Not looping, or without `longest`: its own frames; */
+        static int SqueakCompositeCycle(SqueakCharacter character, SqueakComposite composite, int longest) {
+            int length = composite.Steps.Sum(st => st.Frames);
+            if (!composite.Loops || longest <= 0 || length <= 0) return length;
+            static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
+            var parts = composite.Steps.Where(st => st.Composition < character.Compositions.Count)
+                                       .SelectMany(st => character.Compositions[st.Composition])
+                                       .Where(part => part.Absolute && part.Anim < character.Anims.Count && character.Anims[part.Anim].Loops)
+                                       .Select(part => (part, frames: character.Anims[part.Anim].Steps.Sum(st => st.Frames)))
+                                       .Where(p => p.frames > 0)
+                                       .OrderBy(p => p.part.X != 0 || p.part.Y != 0).ThenBy(p => p.frames).ToList();
+            int cycle = length, most = 0;
+            foreach ((SqueakPart _, int frames) in parts) {
+                int common = cycle / Gcd(cycle, frames) * frames;
+                if (common <= longest) cycle = common;
+                most = Math.Max(most, frames);
+            }
+            int whole = cycle;
+            while (cycle < most && cycle + whole <= longest) cycle += whole;
+            return cycle;
+        }
+
         /* SqueakFlattenComposites(); The character's composite animations (.mca) as plain ones, after its own (anim count + k: its composite
          * k), for a gimmick's one sprite (squeak/props.c plays plain animations only): frame by frame, each composition's parts at
          * their time (an absolute part the frames since the composite started, else since its step did; its animation looped, or held
          * on its last step), their cells' pieces in one cell (the first part's first: on top, as the DS draws them), moved by the part's
          * offset and its step's, the same parts' cells in a row one step. Cells' own tiles must start on 4-tile bounds (the pieces count
-         * their tiles from the cell's in 4s); a composite that can't is left out (its animation an empty one); */
-        static SqueakCharacter SqueakFlattenComposites(SqueakCharacter character) {
+         * their tiles from the cell's in 4s); a composite that can't is left out (its animation an empty one). With `longest`, a looping
+         * composite plays on past its end as the DS's do (its absolute parts' time, the frames since it started, goes on through its
+         * loops: Bubble Kirby's dash, a 4-frame composite, runs its body's 20-frame cycle and its bubbles' longer ones), for
+         * SqueakCompositeCycle()'s frames, at most `longest`; without, its own frames (KatAM's enemies, as before); */
+        static SqueakCharacter SqueakFlattenComposites(SqueakCharacter character, int longest = 0) {
             List<SqueakCell> cells = character.Cells.ToList();
             List<SqueakAnim> anims = character.Anims.ToList();
             Dictionary<string, int> made = new Dictionary<string, int>();
@@ -214,35 +243,38 @@ namespace KatAMRandomizer {
             }
             foreach (SqueakComposite composite in character.Composites) {
                 List<SqueakStep> steps = new List<SqueakStep>();
-                int time = 0;
+                int length = composite.Steps.Sum(st => st.Frames), cycle = SqueakCompositeCycle(character, composite, longest);
                 bool ok = true;
-                foreach ((int composition, int frames) in composite.Steps) {
-                    List<SqueakPart> parts = composition < character.Compositions.Count ? character.Compositions[composition] : new List<SqueakPart>();
-                    for (int f = 0; f < frames && ok; f++, time++) {
-                        List<(int cell, int x, int y)> drawn = parts.Select(part => {
-                            (int cell, int x, int y) at = part.Anim < character.Anims.Count ? PartAt(character.Anims[part.Anim], part.Absolute ? time : f) : (-1, 0, 0);
-                            return (at.cell, at.x + part.X, at.y + part.Y);
-                        }).ToList();
-                        string key = string.Join(";", drawn.Select(d => $"{d.cell},{d.x},{d.y}"));
-                        if (!made.TryGetValue(key, out int index)) {
-                            List<SqueakPiece> pieces = new List<SqueakPiece>();
-                            foreach ((int cell, int x, int y) in drawn) {
-                                if (cell < 0 || cell >= character.Cells.Count) continue;
-                                SqueakCell c = character.Cells[cell];
-                                if (c.Tile % 4 != 0 || character.Angles.ContainsKey(cell)) { ok = false; break; }
-                                foreach (SqueakPiece piece in c.Pieces) {
-                                    int px = (piece.Attr1 & 0x1FF) >= 256 ? (piece.Attr1 & 0x1FF) - 512 : piece.Attr1 & 0x1FF;
-                                    int py = (piece.Attr0 & 0xFF) >= 128 ? (piece.Attr0 & 0xFF) - 256 : piece.Attr0 & 0xFF;
-                                    pieces.Add(new SqueakPiece(piece.Attr0 & ~0xFF | (py + y) & 0xFF, piece.Attr1 & ~0x1FF | (px + x) & 0x1FF,
-                                                               piece.Attr2 & ~0x3FF | ((piece.Attr2 & 0x3FF) + c.Tile / 4) & 0x3FF));
+                // (each composition's frames in turn, round again for the cycle's frames past the composite's own);
+                for (int time = 0, round = 0; round * Math.Max(1, length) < Math.Max(1, cycle) && ok; round++) {
+                    foreach ((int composition, int frames) in composite.Steps) {
+                        List<SqueakPart> parts = composition < character.Compositions.Count ? character.Compositions[composition] : new List<SqueakPart>();
+                        for (int f = 0; f < frames && ok && time < cycle; f++, time++) {
+                            List<(int cell, int x, int y)> drawn = parts.Select(part => {
+                                (int cell, int x, int y) at = part.Anim < character.Anims.Count ? PartAt(character.Anims[part.Anim], part.Absolute ? time : f) : (-1, 0, 0);
+                                return (at.cell, at.x + part.X, at.y + part.Y);
+                            }).ToList();
+                            string key = string.Join(";", drawn.Select(d => $"{d.cell},{d.x},{d.y}"));
+                            if (!made.TryGetValue(key, out int index)) {
+                                List<SqueakPiece> pieces = new List<SqueakPiece>();
+                                foreach ((int cell, int x, int y) in drawn) {
+                                    if (cell < 0 || cell >= character.Cells.Count) continue;
+                                    SqueakCell c = character.Cells[cell];
+                                    if (c.Tile % 4 != 0 || character.Angles.ContainsKey(cell)) { ok = false; break; }
+                                    foreach (SqueakPiece piece in c.Pieces) {
+                                        int px = (piece.Attr1 & 0x1FF) >= 256 ? (piece.Attr1 & 0x1FF) - 512 : piece.Attr1 & 0x1FF;
+                                        int py = (piece.Attr0 & 0xFF) >= 128 ? (piece.Attr0 & 0xFF) - 256 : piece.Attr0 & 0xFF;
+                                        pieces.Add(new SqueakPiece(piece.Attr0 & ~0xFF | (py + y) & 0xFF, piece.Attr1 & ~0x1FF | (px + x) & 0x1FF,
+                                                                   piece.Attr2 & ~0x3FF | ((piece.Attr2 & 0x3FF) + c.Tile / 4) & 0x3FF));
+                                    }
                                 }
+                                index = cells.Count;
+                                cells.Add(new SqueakCell(0, pieces));
+                                made[key] = index;
                             }
-                            index = cells.Count;
-                            cells.Add(new SqueakCell(0, pieces));
-                            made[key] = index;
+                            if (steps.Count > 0 && steps[^1].Cell == index) steps[^1] = steps[^1] with { Frames = steps[^1].Frames + 1 };
+                            else steps.Add(new SqueakStep(index, 1, 0, 0));
                         }
-                        if (steps.Count > 0 && steps[^1].Cell == index) steps[^1] = steps[^1] with { Frames = steps[^1].Frames + 1 };
-                        else steps.Add(new SqueakStep(index, 1, 0, 0));
                     }
                 }
                 anims.Add(new SqueakAnim(composite.Loops, ok ? steps : new List<SqueakStep>()));

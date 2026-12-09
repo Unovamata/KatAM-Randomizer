@@ -49,3 +49,28 @@ void ExpansionScreenShake(u16 level, struct ObjectBase *obj) {
     }
     gExpansionShake.original(level, obj);
 }
+
+/* ExpansionShortShake(); A shake shorter than KatAM's shortest (1, 14 frames, 2 pixels up and down): its last `frames` frames, the
+ * timer started that far on, for the DS's short quakes (Metal Kirby's steps, 5 frames each, 0x020CAFFC; KatAM's 14 every 30 frames
+ * of his walk shook nearly half the time, the owner: "When walking with metal, the screen vibrates like crazy at times"); none if
+ * a shake is going on in its room already (that one as it is); */
+#define SHAKE_SHORTEST 1
+#define SHAKE_SHORTEST_FRAMES 14
+void ExpansionShortShake(u8 frames, struct ObjectBase *obj) {
+    struct ExpansionShakeSlot *slot;
+    u8 i;
+
+    if (obj == NULL || gUnk_03000518 == NULL || frames >= SHAKE_SHORTEST_FRAMES) {
+        ExpansionScreenShake(SHAKE_SHORTEST, obj);
+        return;
+    }
+    slot = TaskGetStructPtr(gUnk_03000518);
+    for (i = 0; i < 4; i++)
+        if (slot[i].roomId == obj->roomId && (slot[i].flags & SHAKE_ON)) return;
+    ExpansionScreenShake(SHAKE_SHORTEST, obj);
+    for (i = 0; i < 4; i++)
+        if (slot[i].roomId == obj->roomId && (slot[i].flags & SHAKE_ON) && slot[i].level == SHAKE_SHORTEST && slot[i].timer == 0) {
+            slot[i].timer = SHAKE_SHORTEST_FRAMES - frames;
+            return;
+        }
+}

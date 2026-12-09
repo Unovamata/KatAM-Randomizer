@@ -58,6 +58,10 @@ animation` (`0x1000000 |` plays a `.cea` one).
 - The first part is drawn on top (Kracko's eye, part 0, over its cloud). The parts are drawn last to first.
 - Some characters' parts loop at lengths whose combinations run long (Dedede's composite 0: 371,280 frames before it repeats), so
   the port plays them live, a sprite per part, rather than as frames drawn ahead of time.
+- Kirby's Squeak Squad abilities' bodies are drawn ahead of time (`KatAMExpansionSqueak.cs`' SqueakFlattenComposites), so a looping
+  motion's frames run past its composite's own length until its parts of timing 1 come round with it (SqueakCompositeCycle), at
+  most 160 frames (`SqueakMotionCycleMost`): Bubble's dash, 18 frames a step with bubbles of 20 and 16, plays 80. Cut at the
+  composite's length, its bubbles jumped back to their start each loop (the owner: "Running with Bubble looks very weird").
 
 ### The stage's box tests
 

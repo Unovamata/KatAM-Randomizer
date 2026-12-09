@@ -420,12 +420,21 @@ static void Look(struct Kirby *kirby, u8 look, bool32 restart) {
     if (p != NULL) MoveStep(p);
 }
 
+/* MoveBox(); His moves' box, set each frame of a move (strength 0: none). What it has hit kept while it's on (KatAM's 0x40000, set when
+ * an attack hits: KatAM's collision, sub_080365C8, doesn't hit an enemy still hurt, its 0x1000000, again with an attack that has it),
+ * cleared as it goes off: Box() clears it, and set again each frame the box let the same hurt enemy be hit every frame, its sound and
+ * its knock back each time (the owner: "When using the Ninja's blade attack, sound bugs out and the hit SFX starts sounding like a
+ * thousand times"); a box on and off by turns (Animal's spin) hits again each time it's on, as the DS's; */
 static void MoveBox(struct Kirby *kirby, s8 left, s8 top, s8 right, s8 bottom, s8 strength) {
     struct ScrollPiece *p = PieceOf(kirby);
+    u32 hit;
 
     if (p == NULL) return;
+    hit = p->base.flags & 0x40000;
     p->base.unk68 = NINJA_HIT;
     Box(p, left, top, right, bottom, strength);
+    if (strength != 0) p->base.flags |= hit;
+    else p->base.flags &= ~0x40000;
 }
 
 // Puff(); efc_cmn0's 21 at his feet (the DS's 0x02018C24, its types 5 and 11), or 22 (its type 6: the slam's);
@@ -445,8 +454,13 @@ static void ArtNext(struct Kirby *kirby) {
 
 /* Kunai. A piece of its own (SCROLL_MOVE, its step KunaiStep): ahead at word 10 through everything for word 11 frames, then stopped by a
  * wall (KatAM's solid tiles: attribute 0x200) where it sticks (StuckStep: composite 3, 200 frames), or by what it hits (its hit's
- * flag 0x40000) where it sticks too; off the screen, gone; */
+ * flag 0x40000, what it hit KatAM's unk6C) where it sticks too, riding on it as the DS's (0x020C783C: its spot from what it hit's
+ * kept, 0x0201AE80, a stuck kunai made on it, 0x020C7608), gone with it (the owner: "If you hit an enemy with a ninja star and the
+ * enemy dies, the star stays stuck in the place it hit."): once it's beaten (its HP, unk80, out) or gone; off the screen, gone; */
 #define KUNAI_STUCK 1
+#define KUNAI_ON(p) ((struct Object *)(p)->held)    // (what it's stuck in: an object, KatAM's kind 1; NULL, a wall);
+#define KUNAI_DX(p) ((p)->vars[0])                  // (its spot from it, 24.8);
+#define KUNAI_DY(p) ((p)->vars[1])
 static bool32 StuckStep(struct ScrollPiece *p);
 
 // Solid(); A wall's tile (KatAM's collision attribute 0x200) where (x, y) is, in the room;
@@ -486,6 +500,13 @@ static void KunaiStick(struct ScrollPiece *p, u16 sound) {
 
 static bool32 KunaiStep(struct ScrollPiece *p) {
     if (p->base.flags & 0x40000) {
+        struct Object *on = p->base.unk6C;
+
+        if (on != NULL && on->base.header.kind == 1) {
+            p->held = on;
+            KUNAI_DX(p) = p->base.x - on->base.x;
+            KUNAI_DY(p) = p->base.y - on->base.y;
+        }
         KunaiStick(p, 0xDE);
         return TRUE;
     }
@@ -504,9 +525,20 @@ static bool32 KunaiStep(struct ScrollPiece *p) {
 }
 
 static bool32 StuckStep(struct ScrollPiece *p) {
+    struct Object *on = KUNAI_ON(p);
+
+    if (on != NULL && (on->base.header.kind != 1 || on->base.flags & 0x1000 || on->unk80 <= 0)) {
+        p->base.flags |= 0x1000;
+        return FALSE;
+    }
     if (p->clock >= NINJA_KUNAI_STUCK_FRAMES) {
         p->base.flags |= 0x1000;
         return FALSE;
+    }
+    if (on != NULL) {
+        p->base.x = on->base.x + KUNAI_DX(p);
+        p->base.y = on->base.y + KUNAI_DY(p);
+        p->base.roomId = on->base.roomId;
     }
     return TRUE;
 }
@@ -1026,6 +1058,7 @@ static void NinjaArtRelease(struct Kirby *kirby) {
 #define ANIMAL_BOUNCE_UP SQUEAK_SPEED(12288)    // word 14;
 #define ANIMAL_DIG_SOLID 0x0D               // (KatAMExpansionSqueakRooms.cs' KatAMSolid: the dig cells' value till dug);
 void RequestScreenShake(u16, struct ObjectBase *);
+void ExpansionShortShake(u8 frames, struct ObjectBase *obj);
 
 /* gSqueakDigRooms; The Squeak Squad rooms' tunnel cells (KatAMExpansionSqueakRooms.cs' SqueakTunnels()): per room from
  * SQUEAK_FIRST_ROOM, a list (NULL none): u16 how many cells, u16 how many sets; each cell (TUNNEL_SIZE bytes): x, y, its kind (TUNNEL_DIG
@@ -1747,12 +1780,13 @@ static void BubbleBig(struct Kirby *kirby) {
  *   too on the DS) and falling at most 4.5 (word 9) through KatAM's jump's top and fall (MetalRise, MetalFall); in the air 0.05 faster
  *   a frame up to 1.23 (words 10, 11); floating 0.03 faster a frame up to 0.35 sideways (13, 14), flapping 0.27 a frame up to 0.3 (16,
  *   17), falling at most 2.03 (19). His steps shake the screen and thud (0x020CAFFC: sound 0xAC, the quake (3, 5, 2), at the walk
- *   animation's frames 16 and 46 of each 60: its steps, every 30 frames).
+ *   animation's frames 16 and 46 of each 60: its steps, every 30 frames; the quake its 5 frames, shake.c's ExpansionShortShake()).
  * • Hard: the DS's hurt boxes of his (metal_cmn.rca's 0x102 records: 0x034B, Kirby's own 0x000A) shut out the attack kinds 0 (touch),
  *   6 (grabs), 8 and 9 besides Kirby's own: here his unk5C shuts out KatAM's enemies' own kind (0x80: an enemy's body and the attacks
  *   that keep InitObject's 0x82), so touching them doesn't hurt him; their other kinds (fire 0x100...) and the stage's spikes do. His
  *   body doesn't hurt them either (logged on the DS: a Waddle Dee pressed against him, neither hurt; KatAM's touch hurts both: his
  *   unk68's 0x80 off). The currents don't move him (the DS's flag 0x800000: squeak/cells.c's Currents).
+ * • Falling onto metal blocks and stakes breaks them, as Stone's landing in KatAM (the owner's ask; not the DS's): MetalFallBreak().
  * • B (0x020CAF44): in the air with Down held, the stomp; else with the scroll (HasScroll 22), the roll; else nothing (no inhale: the
  *   DS's 0x02017DE4). In water, the water's own attack (KatAM's).
  * • The stomp (0x020CADD0, 0x020CAC54, 0x020CAA64): stopped where he is, metal_ext's 26 (24 frames; sound 0x16D), then straight down
@@ -1766,7 +1800,7 @@ static void BubbleBig(struct Kirby *kirby) {
  *   slowing by 0.01, its gravity); landing, the quake (3, 10, 2) and sound 0xAC; into a wall, stopped, the quake (6, 10, 2) and the
  *   sound; his body's box (.rca's 25 and 36) while rolling fast and in the air; B, sound 0xAC, 25 (4 frames), standing;
  * The quakes: KatAM's shake (RequestScreenShake 1, 14 frames, its shortest, for the DS's 5 and 10 frames; 2, 18 frames, for its
- * strength 4 and 6). In water he swims as KatAM's Kirby (the DS's sinks: its words 40-51, metal_wat's frames, not ported). */
+ * strength 4 and 6), but for his steps' (5 frames: KatAM's shortest's last 5). In water he swims as KatAM's Kirby (the DS's sinks: its words 40-51, metal_wat's frames, not ported). */
 #define SCROLL_METAL 22
 #define METAL_HIT 0x30005003                    // KatAM's Stone's (gUnk_082DDFC8): the stomp's and the roll's box;
 #define METAL_STRENGTH 4                        // .rca's 25, 28, 36: 20;
@@ -1790,6 +1824,7 @@ static void BubbleBig(struct Kirby *kirby) {
 #define KATAM_SINK_ADD 0x16
 #define METAL_STEP_FIRST 16
 #define METAL_STEP_EVERY 30
+#define METAL_STEP_QUAKE 5                      // (the DS's quake (3, 5, 2): its 5 frames, shake.c's ExpansionShortShake());
 #define METAL_STOMP_START_FRAMES 24             // metal_ext's 26;
 #define METAL_STOMP_FALL SQUEAK_SPEED(0x6000)   // PrmKirbyMetal.kgb's word 14;
 #define METAL_BOUNCE_FRAMES 16                  // 28's;
@@ -1961,12 +1996,92 @@ static void MetalAirState(struct Kirby *kirby, void (*katam)(struct Kirby *)) {
     kirby->base.yspeed = v < -METAL_FALL_MOST ? -METAL_FALL_MOST : v;
 }
 
+/* MetalFallBreak(); Falling onto a metal block or a stake breaks it, as Stone's landing does in KatAM (the owner: "Metal should break
+ * stakes and metallic blocks when falling as it makes the most sense"): a piece of its own (SCROLL_MOVE, its step FallStep) at his
+ * feet while he's in the air (MetalRise, MetalFall), its box his hit (METAL_HIT: KatAM's metal blocks, collision attribute class
+ * 0x200000, need its 0x1000; its bomb blocks break to any hit) from his feet down through this frame's fall and METAL_FALL_LEAD
+ * pixels more, on only while one of KatAM's metal blocks (0xF5) or bomb blocks (0xF1: the stakes, KatAMExpansionSqueakRooms.cs'
+ * SqueakRoomCollision()) is in that reach; he falls on through them, as the stomp and the cannons' shots break through; */
+#define METAL_FALL_BREAKS(tile) ((tile) == 0xF5 || (tile) == 0xF1)
+#define METAL_FALL_WIDE 6                       // (pixels each side of his middle: his feet);
+#define METAL_FALL_LEAD 2                       // (pixels under this frame's fall);
+
+// MetalFallReach(); How far under his feet (pixels) the box reaches this frame, 0 if no metal block or stake is in it;
+static s8 MetalFallReach(struct Kirby *kirby) {
+    struct LevelInfo *level = &gCurLevelInfo[kirby->base.unk56];
+    s32 reach = (-kirby->base.yspeed >> 8) + METAL_FALL_LEAD, top = kirby->base.y + SCROLL_FEET, bottom = top + (reach << 8), x, row;
+    s8 side;
+
+    if (kirby->base.yspeed >= 0 || kirby->base.unk58 & 2) return 0;
+    if (top < level->levelMinPosition.y) top = level->levelMinPosition.y;
+    if (bottom > level->levelMaxPosition.y) bottom = level->levelMaxPosition.y;
+    if (top > bottom) return 0;
+    for (side = -1; side <= 1; side += 2) {
+        x = kirby->base.x + side * (METAL_FALL_WIDE << 8);
+        if (x < level->levelMinPosition.x || x > level->levelMaxPosition.x) continue;
+        for (row = top >> 12; row <= bottom >> 12; row++)
+            if (METAL_FALL_BREAKS(GetCollisionTile(kirby->base.unk56, x >> 12, row))) return reach;
+    }
+    return 0;
+}
+
+static void MetalRise(struct Kirby *kirby);
+static void MetalFall(struct Kirby *kirby);
+
+// FallStep(); The fall's piece each frame: at his feet, its box on while a metal block or stake is in reach; gone once he's landed or lost Metal;
+static bool32 FallStep(struct ScrollPiece *p) {
+    struct Kirby *kirby = p->kirby;
+    void (*s)(struct Kirby *) = kirby->stateFn;
+    s8 reach;
+    u32 hit;
+
+    if (kirby->ability != SQUEAK_ABILITY_METAL || kirby->base.unk62 & 4
+        || (s != MetalFall && s != MetalRise && s != sub_08044FD4 && s != sub_0804464C)) {
+        p->base.flags |= 0x1000;
+        return FALSE;
+    }
+    Follow(p);
+    p->base.roomId = kirby->base.roomId;
+    reach = MetalFallReach(kirby);
+    // (what it hit kept while it's on, as MoveBox()'s: an enemy under him hit once);
+    hit = p->base.flags & 0x40000;
+    Box(p, -METAL_FALL_WIDE, 0, METAL_FALL_WIDE, -reach, reach != 0 ? METAL_STRENGTH : 0);
+    if (reach != 0) p->base.flags |= hit;
+    else p->base.flags &= ~0x40000;
+    return TRUE;
+}
+
+static bool32 FallPieceOf(struct Task *t, struct Kirby *kirby) {
+    struct ScrollPiece *p;
+
+    if (!ScrollPieceIs(t)) return FALSE;
+    p = TaskGetStructPtr(t);
+    return p->step == FallStep && p->kirby == kirby && !(p->base.flags & 0x1000);
+}
+
+static void MetalFallBreak(struct Kirby *kirby) {
+    struct Task *t = &gTasks[0];
+    struct ScrollPiece *p;
+    u8 n;
+
+    if (MetalFallReach(kirby) == 0) return;
+    FOR_EACH_TASK(t, n) {
+        if (FallPieceOf(t, kirby)) return;
+    }
+    if ((p = ScrollPieceCreate(kirby, SCROLL_MOVE, 0, NINJA_KNOCK, METAL_HIT)) == NULL) return;
+    // (not his moves' piece, MOVE_SLOT's: its own step);
+    p->step = FallStep;
+    FallStep(p);
+}
+
 static void MetalRise(struct Kirby *kirby) {
     MetalAirState(kirby, sub_0804464C);
+    if (kirby->stateFn == MetalRise || kirby->stateFn == MetalFall) MetalFallBreak(kirby);
 }
 
 static void MetalFall(struct Kirby *kirby) {
     MetalAirState(kirby, sub_08044FD4);
+    if (kirby->stateFn == MetalRise || kirby->stateFn == MetalFall) MetalFallBreak(kirby);
 }
 
 /* MetalKirbyFrame(); KatAM's Kirby's sprite update (sub_0803F790, detoured: each frame, his state run, before he moves): Metal's guard
@@ -2003,7 +2118,7 @@ void MetalKirbyFrame(struct Kirby *kirby) {
     } else {
         if (++*step >= METAL_STEP_FIRST + METAL_STEP_EVERY) *step = METAL_STEP_FIRST;
         if (*step == METAL_STEP_FIRST) {
-            RequestScreenShake(1, &kirby->base);
+            ExpansionShortShake(METAL_STEP_QUAKE, &kirby->base);
             PlaySfx(&kirby->base, SQUEAK_SE(0xAC));
         }
     }
